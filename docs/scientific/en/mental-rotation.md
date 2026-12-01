@@ -1,0 +1,101 @@
+# Mental Rotation — Scientific references
+
+> Reference scientific document for the implementation of **Mental Rotation** on the Sintropia university
+> experimental platform.
+> Construct measured: **spatial cognition** (mental transformation of three-dimensional objects).
+> The explanatory text is in English, translated from the Italian original (`docs/scientific/mental-rotation.md`), which remains the reference version; citations are reported in their original language.
+
+---
+
+## 1. Paradigm and primary citation
+
+The participant is shown two three-dimensional figures made of small cubes. The second is the first rotated (same figure)
+or its rotated mirror image (different figure: no rotation superimposes it on the first). The participant decides whether they are
+"same" or "different", and reaction time is measured as a function of the angular disparity between the two.
+
+**Primary citation.**
+
+> Shepard, R. N., & Metzler, J. (1971). *Mental rotation of three-dimensional objects.* **Science, 171**(3972),
+> 701–703. https://doi.org/10.1126/science.171.3972.701
+
+From the abstract (verified on Europe PMC): the times needed to decide whether two perspective drawings show objects of the same
+three-dimensional shape increase **linearly** with the angular disparity between the depicted orientations. Rotation in
+the picture plane does not take less time than rotation in depth (the abstract says nothing more about the
+comparison between the two). **The numerical values of the article (for example, degrees per second) are not reported here because they were
+not read.**
+
+---
+
+## 2. Cognitive mechanism measured
+
+- **Time–angle relationship.** On *same* pairs, response time increases with angle: the slope (ms per degree)
+  measures the speed of the mental transformation, and its inverse, in degrees per second, is the **mental rotation rate**.
+  The intercept captures the angle-independent processes (encoding, decision, response).
+- **Different pairs.** Mirror-image pairs have no angle that would make them identical: the displayed angle does not have the same
+  meaning, and for this reason the slope is computed **only on correct same pairs**.
+- **Individual differences.** Mental rotation is a classic spatial-ability task; the platform reports
+  performance descriptors, not normative scores.
+
+---
+
+## 3. Parameters adopted
+
+| Parameter | Value adopted | Origin |
+|---|---|---|
+| **Figures** | chain of 10 cubes with 3 right-angle bends on 3 axes | General form of block figures; **the Shepard & Metzler figures are not reproduced**, each trial generates a new figure (design choice) |
+| **Non-superimposability** | *chiral* figures: the mirror image does not coincide with any of the 24 rotations of the cube | **Design choice**, verified by the code for each figure |
+| **Angles** | 0°, 30°, …, 180° (absolute value), random direction | **Design choice** |
+| **Rotation axis** | vertical (rotation in depth) | **Design choice** |
+| **Trials** | 84 = 7 angles × 2 (same / different) × 6 | **Design choice** |
+| **Fixation / maximum time / ISI** | 500 ms / 8000 ms / 700–1100 ms | **Design choice** |
+| **Response** | ← same, → different | **Design choice** |
+| **Practice** | 6 trials with feedback | **Design choice** |
+
+---
+
+## 4. Implementation mapping
+
+Code: `src/engine/tests/mentalRotation.ts`, `src/config/defaults.ts`, `src/ui/tests/MentalRotationView.tsx`.
+
+| Element | Where | Behavior |
+|---|---|---|
+| Figure | `generateShape` | 4 arms of length 2, 2, 2, 3 with consecutive arms on different axes, all three axes used, no overlapping cubes; the generation is retried until the figure is chiral |
+| Chirality | `isChiral` | The mirror image (x → −x) must not coincide with any of the 24 proper rotations, after translation |
+| Sequence | `generateMentalRotation` | Each angle × same/different cell appears `⌊n/14⌋` times; on every trial a new figure and a random direction; uniform ISI |
+| Rendering | `projectFaces` | Orthographic projection with slight tilt, hidden faces discarded, back-to-front ordering, shading from a fixed light source |
+| Condition | `conditionLabel` | `same-90`, `different-30`… (angle in absolute value) |
+| Response | `MentalRotationView` | The trial ends at the response; correct if ← on same pairs and → on different pairs |
+| Metrics | `scoreMentalRotation` | Only `phase = 'test'`; formulas in §5 |
+
+---
+
+## 5. Metrics and formulas
+
+For **correct and valid same** pairs, the mean RT $\overline{RT}(\theta)$ is computed at each angle $\theta$ and the
+line is fitted by least squares:
+
+$$\overline{RT}(\theta) = a + b\,\theta \qquad v = \frac{1000}{b}\ \text{°/s}\ (b>0)$$
+
+$b$ = slope (ms/°), $a$ = intercept (ms), $v$ = mental rotation rate. With fewer than two evaluable angles or
+$b \le 0$ the rate is "—". Accuracy (omissions = errors, interrupted trials excluded) and mean RT for same and
+different pairs are also reported.
+
+---
+
+## 6. Limitations
+
+- **Non-original figures.** The figures are generated by the program and drawn with a simple projection: the values
+  are not comparable with those obtained with the Shepard & Metzler drawings.
+- **Few trials per angle** (6 per cell): the individual slope is a noisy estimate.
+- **Strategies.** Some participants compare parts of the figure instead of rotating it as a whole: the slope does not
+  distinguish the two.
+- **Variable difficulty.** Because the figure changes on every trial, perceptual difficulty may vary across trials.
+- **No norms.** No normative score.
+
+## Revision history
+
+- **2026-10.** First version: engine, view, paper. Source verified on Crossref and Europe PMC.
+- **2026-10-30.** Re-read the abstract of Shepard & Metzler (1971) on Europe PMC (PMID 5540314): removed the interpretation
+  "the two rotations cost about the same mental effort", which goes beyond the sentence in the abstract (rotation in the plane
+  is not faster than rotation in depth). The count of 10 cubes is described as the general form of block
+  figures, without attributing it to the article; checked against the code (arms 2, 2, 2, 3 plus the initial cube).
