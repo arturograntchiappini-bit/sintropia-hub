@@ -1,5 +1,7 @@
 # Politica di sicurezza
 
+**Italiano** · [English](SECURITY.en.md)
+
 ## Versioni supportate
 
 Si supporta l'ultima versione pubblicata (ramo `main` e ultima Release). Le correzioni di sicurezza non vengono riportate su versioni precedenti.
