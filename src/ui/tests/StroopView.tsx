@@ -8,6 +8,14 @@ import { correctKeyStroop, stroopStimulusLabel, type StroopParams, type StroopSt
 import { generateStroopSeeded, scoreStroop } from '../../engine/backend';
 import { STIMULUS_COLORS } from '../theme';
 import type { TestResult } from '../../engine/types';
+import { useI18n, useLanguage, type Translations } from '../../i18n/I18nProvider';
+import { STROOP_KEY_ALIASES, STROOP_KEY_LABELS, STROOP_WORDS } from '../../i18n/stroop';
+import { STROOP_COLORS } from '../../engine/tests/stroop';
+
+const TEXT: Translations<{ word: (keys: string) => string; color: (keys: string) => string }> = {
+  it: { word: (keys) => `Rispondi alla PAROLA (${keys})`, color: (keys) => `Rispondi al COLORE (${keys})` },
+  en: { word: (keys) => `Respond to the WORD (${keys})`, color: (keys) => `Respond to the INK COLOR (${keys})` },
+};
 
 interface StroopViewProps {
   variant: StroopVariant;
@@ -31,6 +39,9 @@ function toSpec(s: StroopStimulus): TrialSpec {
 
 export function StroopView(props: StroopViewProps): JSX.Element {
   const { variant, params, sessionId, startedAt, seed } = props;
+  const { language } = useLanguage();
+  const t = useI18n(TEXT);
+  const keyLegend = STROOP_COLORS.map((c) => STROOP_KEY_LABELS[language][c]).join('/');
   const practice = generateStroopSeeded({ ...params, nTrials: params.practiceTrials }, seed + 1).map(
     toSpec,
   );
@@ -51,6 +62,7 @@ export function StroopView(props: StroopViewProps): JSX.Element {
       practiceFeedbackMs: 800,
     },
     responseKeys: ['r', 'v', 'b', 'g'],
+    keyAliases: STROOP_KEY_ALIASES[language],
     expectsResponse: () => true,
     evaluate: (t, key) => {
       const s = t.data as StroopStimulus;
@@ -64,11 +76,11 @@ export function StroopView(props: StroopViewProps): JSX.Element {
           className="text-7xl font-bold"
           style={{ color: STIMULUS_COLORS.stroop[s.color] }}
         >
-          {s.word}
+          {STROOP_WORDS[language][s.word]}
         </span>
       );
     },
-    statusHint: variant === 'stroop1' ? 'Rispondi alla PAROLA (R/V/B/G)' : 'Rispondi al COLORE (R/V/B/G)',
+    statusHint: variant === 'stroop1' ? t.word(keyLegend) : t.color(keyLegend),
     score: scoreStroop,
   };
 

@@ -4,6 +4,7 @@
  * @see docs/architettura.md
  */
 import type { AllParams } from '../../config/defaults';
+import type { Language } from '../../i18n/language';
 
 export interface FieldDesc {
   key: string;
@@ -158,7 +159,72 @@ export const PARAM_SECTIONS: SectionDesc[] = [
   },
 ];
 
+/** Traduzioni inglesi di titoli, etichette e unità (chiave = testo italiano sopra). */
+export const PARAM_TEXT_EN: Readonly<Record<string, string>> = {
+  'Stroop 1 — Focus Parola': 'Stroop 1 — Word Focus',
+  'Stroop 2 — Focus Colore': 'Stroop 2 — Color Focus',
+  'PVT — Vigilanza Psicomotoria': 'PVT — Psychomotor Vigilance',
+  'Flanker — Frecce di Eriksen': 'Flanker — Eriksen Arrows',
+  'SART — Attenzione sostenuta alla risposta': 'SART — Sustained Attention to Response',
+  'Visual Search — Ricerca visiva': 'Visual Search',
+  'Mental Rotation — Rotazione mentale': 'Mental Rotation',
+  'Numero di trial': 'Number of trials',
+  'Durata fissazione': 'Fixation duration',
+  'Timeout risposta': 'Response timeout',
+  'Intervallo tra stimoli (ISI)': 'Inter-stimulus interval (ISI)',
+  'Trial di pratica': 'Practice trials',
+  'Proporzione Go': 'Go proportion',
+  'Durata stimolo (finestra)': 'Stimulus duration (window)',
+  'ISI minimo': 'Minimum ISI',
+  'ISI massimo': 'Maximum ISI',
+  'Lunghezza iniziale': 'Starting length',
+  'Lunghezza massima': 'Maximum length',
+  'Trial per livello': 'Trials per level',
+  'Durata per blocco': 'Duration per block',
+  'Tolleranza complessità': 'Complexity tolerance',
+  'Livello n': 'Level n',
+  'Durata lettera': 'Letter duration',
+  'Durata schermo vuoto': 'Blank screen duration',
+  'Proporzione target': 'Target proportion',
+  'Proporzione lure (tra i non-target)': 'Lure proportion (among non-targets)',
+  'Dimensione mazzo': 'Deck size',
+  'Corrette per il cambio': 'Correct responses before rule change',
+  'Categorie da completare': 'Categories to complete',
+  'Timeout stimolo': 'Stimulus timeout',
+  'Proporzione incongruenti': 'Incongruent proportion',
+  'Proporzione neutri': 'Neutral proportion',
+  'Finestra di risposta': 'Response window',
+  'Cifra da non rispondere': 'Digit to withhold response to',
+  'Durata della cifra': 'Digit duration',
+  'Durata della maschera': 'Mask duration',
+  'Tempo massimo': 'Maximum time',
+  'Cerchi per parte': 'Circles per part',
+  'Cerchi di pratica': 'Practice circles',
+  trial: 'trials',
+  blocchi: 'blocks',
+  carte: 'cards',
+  risposte: 'responses',
+  cerchi: 'circles',
+};
+
+const tr = (text: string, language: Language): string => (language === 'en' ? (PARAM_TEXT_EN[text] ?? text) : text);
+
+function localize(section: SectionDesc, language: Language): SectionDesc {
+  if (language === 'it') return section;
+  return {
+    ...section,
+    title: tr(section.title, language),
+    fields: section.fields.map((f) => ({ ...f, label: tr(f.label, language), unit: f.unit && tr(f.unit, language) })),
+  };
+}
+
+/** Tutte le sezioni nella lingua scelta (chiavi, range e step non cambiano). */
+export function paramSections(language: Language = 'it'): SectionDesc[] {
+  return PARAM_SECTIONS.map((s) => localize(s, language));
+}
+
 /** Sezione dei parametri per un dato test. */
-export function paramSectionFor(testKey: keyof AllParams): SectionDesc | undefined {
-  return PARAM_SECTIONS.find((s) => s.testKey === testKey);
+export function paramSectionFor(testKey: keyof AllParams, language: Language = 'it'): SectionDesc | undefined {
+  const section = PARAM_SECTIONS.find((s) => s.testKey === testKey);
+  return section && localize(section, language);
 }

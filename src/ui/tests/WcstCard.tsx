@@ -3,6 +3,7 @@
  * nel colore `color`. Forme disegnate in SVG.
  */
 import type { WcstCard, WcstColor, WcstShape } from '../../engine/tests/wcst';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
 
 const COLOR_HEX: Record<WcstColor, string> = {
   red: '#D0021B',
@@ -11,8 +12,16 @@ const COLOR_HEX: Record<WcstColor, string> = {
   blue: '#1565C0',
 };
 
-const COLOR_IT: Record<WcstColor, string> = { red: 'rosso', green: 'verde', yellow: 'giallo', blue: 'blu' };
-const SHAPE_IT: Record<WcstShape, string> = { triangle: 'triangoli', star: 'stelle', cross: 'croci', circle: 'cerchi' };
+const TEXT: Translations<{ label: (card: WcstCard) => string }> = {
+  it: {
+    label: (c) =>
+      `${c.number} ${{ triangle: 'triangoli', star: 'stelle', cross: 'croci', circle: 'cerchi' }[c.shape]} ${{ red: 'rosso', green: 'verde', yellow: 'giallo', blue: 'blu' }[c.color]}`,
+  },
+  en: {
+    label: (c) =>
+      `${c.number} ${{ red: 'red', green: 'green', yellow: 'yellow', blue: 'blue' }[c.color]} ${{ triangle: 'triangles', star: 'stars', cross: 'crosses', circle: 'circles' }[c.shape]}`,
+  },
+};
 
 function ShapeGlyph({ shape, color }: { shape: WcstShape; color: WcstColor }): JSX.Element {
   const fill = COLOR_HEX[color];
@@ -56,6 +65,7 @@ interface CardFaceProps {
 
 /** Faccia di una carta con i simboli disposti verticalmente. */
 export function CardFace({ card, onClick, interactive = false }: CardFaceProps): JSX.Element {
+  const t = useI18n(TEXT);
   const symbols = Array.from({ length: card.number }, (_, i) => (
     <ShapeGlyph key={i} shape={card.shape} color={card.color} />
   ));
@@ -67,7 +77,7 @@ export function CardFace({ card, onClick, interactive = false }: CardFaceProps):
         interactive ? 'border-line hover:border-accent cursor-pointer' : 'border-line'
       }`}
       role={interactive ? undefined : 'img'}
-      aria-label={`${card.number} ${SHAPE_IT[card.shape]} ${COLOR_IT[card.color]}`}
+      aria-label={t.label(card)}
     >
       {symbols}
     </Comp>

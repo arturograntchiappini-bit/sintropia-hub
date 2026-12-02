@@ -14,6 +14,8 @@ import { VisualSearchView } from './VisualSearchView';
 import { TrailMakingView } from './TrailMakingView';
 import { MentalRotationView } from './MentalRotationView';
 import type { TestId, TestResult } from '../../engine/types';
+import { useLanguage } from '../../i18n/I18nProvider';
+import { withPresentationLanguage } from '../../i18n/language';
 import type { StroopParams } from '../../engine/tests/stroop';
 import type { GoNoGoParams } from '../../engine/tests/gonogo';
 import type { NBackParams } from '../../engine/tests/nback';
@@ -41,12 +43,13 @@ interface TestHostProps {
 
 export function TestHost(props: TestHostProps): JSX.Element {
   const { testId, params, feedbackDuringTest } = props;
+  const { language } = useLanguage();
   const common = {
     sessionId: props.sessionId,
     startedAt: props.startedAt,
     seed: props.seed,
     practice: props.practice,
-    onComplete: props.onComplete,
+    onComplete: (result: TestResult) => props.onComplete(withPresentationLanguage(result, language)),
     onAbort: props.onAbort,
   };
   switch (testId) {

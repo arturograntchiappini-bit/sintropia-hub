@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { SessionResults } from './SessionResults';
+import { I18nProvider } from '../../i18n/I18nProvider';
 import type { SessionRun } from '../../engine/session/model';
 import type { TestResult } from '../../engine/types';
 
@@ -29,6 +30,12 @@ function run(): SessionRun {
   };
 }
 
+function withLabel(r: SessionRun): SessionRun {
+  const first = r.results[0];
+  if (first) first.result.summary = [{ label: 'Accuratezza complessiva', value: 92, unit: '%' }];
+  return r;
+}
+
 describe('SessionResults', () => {
   beforeEach(() => {
     globalThis.URL.createObjectURL = vi.fn(() => 'blob:mock');
@@ -47,5 +54,16 @@ describe('SessionResults', () => {
     render(<SessionResults run={run()} onExit={vi.fn()} />);
     screen.getByText('Scarica JSON di sessione').click();
     expect(globalThis.URL.createObjectURL).toHaveBeenCalledOnce();
+  });
+
+  it('in inglese traduce etichette e metriche ma non i nomi inseriti', () => {
+    render(
+      <I18nProvider initial="en">
+        <SessionResults run={withLabel(run())} onExit={vi.fn()} />
+      </I18nProvider>,
+    );
+    expect(screen.getByText('Protocollo affaticamento')).toBeInTheDocument();
+    expect(screen.getByText('Session code')).toBeInTheDocument();
+    expect(screen.getByText(/Overall accuracy: 92/)).toBeInTheDocument();
   });
 });

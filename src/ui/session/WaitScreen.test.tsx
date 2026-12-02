@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { WaitScreen } from './WaitScreen';
+import { I18nProvider } from '../../i18n/I18nProvider';
 import type { SessionState } from '../../engine/session/model';
 
 function state(overrides: Partial<SessionState> = {}): SessionState {
@@ -40,5 +41,14 @@ describe('WaitScreen', () => {
     expect(screen.getByText('È ora dei test')).toBeInTheDocument();
     screen.getByText('Inizia').click();
     expect(onStart).toHaveBeenCalledOnce();
+  });
+
+  it('in inglese mostra il countdown', () => {
+    render(
+      <I18nProvider initial="en">
+        <WaitScreen state={state()} elapsedMs={600000} totalMs={1800000} onStart={vi.fn()} onExit={vi.fn()} />
+      </I18nProvider>,
+    );
+    expect(screen.getByText('Next battery in')).toBeInTheDocument();
   });
 });

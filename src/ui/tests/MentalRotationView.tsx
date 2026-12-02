@@ -7,6 +7,12 @@ import type { TrialSpec } from '../runtime/sequencer';
 import { conditionLabel, projectFaces, type Cube, type MentalRotationParams, type MentalRotationStimulus } from '../../engine/tests/mentalRotation';
 import { generateMentalRotationSeeded, scoreMentalRotation } from '../../engine/backend';
 import type { TestResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{ left: string; right: string; hint: string }> = {
+  it: { left: 'Figura di sinistra', right: 'Figura di destra', hint: '← figure UGUALI (solo ruotate) · → figure DIVERSE (speculari)' },
+  en: { left: 'Left figure', right: 'Right figure', hint: '← SAME figures (rotated only) · → DIFFERENT figures (mirror images)' },
+};
 
 interface MentalRotationViewProps {
   params: MentalRotationParams;
@@ -46,6 +52,7 @@ function Figure({ cubes, angle, label }: { cubes: readonly Cube[]; angle: number
 }
 
 export function MentalRotationView(props: MentalRotationViewProps): JSX.Element {
+  const t = useI18n(TEXT);
   const { params, sessionId, startedAt, seed } = props;
   const practice = generateMentalRotationSeeded({ ...params, nTrials: params.practiceTrials }, seed + 1).map(toSpec);
   const test = generateMentalRotationSeeded(params, seed).map(toSpec);
@@ -67,17 +74,17 @@ export function MentalRotationView(props: MentalRotationViewProps): JSX.Element 
     responseKeys: [KEY_SAME, KEY_DIFFERENT],
     expectsResponse: () => true,
     evaluate: (t, key) => key === ((t.data as MentalRotationStimulus).same ? KEY_SAME : KEY_DIFFERENT),
-    renderStimulus: (t, show) => {
+    renderStimulus: (trial, show) => {
       if (!show) return null;
-      const s = t.data as MentalRotationStimulus;
+      const s = trial.data as MentalRotationStimulus;
       return (
         <div className="flex items-center gap-6">
-          <Figure cubes={s.left} angle={0} label="Figura di sinistra" />
-          <Figure cubes={s.right} angle={s.angle} label="Figura di destra" />
+          <Figure cubes={s.left} angle={0} label={t.left} />
+          <Figure cubes={s.right} angle={s.angle} label={t.right} />
         </div>
       );
     },
-    statusHint: '← figure UGUALI (solo ruotate) · → figure DIVERSE (speculari)',
+    statusHint: t.hint,
     score: scoreMentalRotation,
   };
 

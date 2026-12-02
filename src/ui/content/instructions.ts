@@ -3,6 +3,9 @@
  * @see docs/scientific/ per il razionale dei compiti
  */
 import type { TestId } from '../../engine/types';
+import type { Language } from '../../i18n/language';
+import { STROOP_KEY_LABELS, STROOP_WORDS } from '../../i18n/stroop';
+import type { StroopColor } from '../../engine/tests/stroop';
 
 export interface Instruction {
   title: string;
@@ -14,8 +17,20 @@ export interface Instruction {
 const POSITION_WORDS = ['', 'UNA posizione', 'DUE posizioni', 'TRE posizioni'] as const;
 
 /** Istruzioni dell'N-Back per il livello `n`: il testo segue il parametro, non è fisso a 2. */
-export function nBackInstruction(n: number): Instruction {
+export function nBackInstruction(n: number, language: Language = 'it'): Instruction {
   const level = Number.isInteger(n) && n >= 1 && n <= 3 ? n : 2;
+  if (language === 'en') {
+    const word = ['', 'ONE', 'TWO', 'THREE'][level];
+    return {
+      title: `N-Back (${level}-back)`,
+      paragraphs: [
+        'You will see a continuous sequence of letters, one at a time.',
+        `Press the SPACE BAR when the current letter is the same as the one shown ${word} ${level === 1 ? 'position' : 'positions'} back.`,
+        'Do not press anything otherwise. The test is long: stay focused.',
+      ],
+      keyHints: [`SPACE BAR = the letter matches the one ${level} ${level === 1 ? 'step' : 'steps'} back`],
+    };
+  }
   const steps = level === 1 ? '1 passo fa' : `${level} passi fa`;
   return {
     title: `N-Back (${level}-back)`,
@@ -29,8 +44,19 @@ export function nBackInstruction(n: number): Instruction {
 }
 
 /** Istruzioni del SART per la cifra bersaglio `digit`: il testo segue il parametro, non è fisso a 3. */
-export function sartInstruction(digit: number): Instruction {
+export function sartInstruction(digit: number, language: Language = 'it'): Instruction {
   const target = Number.isInteger(digit) && digit >= 1 && digit <= 9 ? digit : 3;
+  if (language === 'en') {
+    return {
+      title: 'SART — Sustained Attention to Response',
+      paragraphs: [
+        'Digits from 1 to 9 will appear on the screen one at a time, each followed by a crossed circle.',
+        `Press the SPACE BAR for every digit EXCEPT ${target}: when the ${target} appears, do not press anything.`,
+        'Respond quickly but carefully: errors on the target digit are the main measure. The test lasts about 4–5 minutes.',
+      ],
+      keyHints: [`SPACE BAR = any digit except ${target}`, `No key = ${target}`],
+    };
+  }
   return {
     title: 'SART — Attenzione sostenuta alla risposta',
     paragraphs: [
@@ -137,9 +163,111 @@ export const INSTRUCTIONS: Record<TestId, Instruction> = {
   },
 };
 
+/** Suggerimenti dei tasti dello Stroop: parole e tasti della lingua (i dati restano canonici). */
+function stroopKeyHints(language: Language): string[] {
+  return (Object.keys(STROOP_WORDS[language]) as StroopColor[]).map(
+    (c) => `${STROOP_KEY_LABELS[language][c]} = ${STROOP_WORDS[language][c]}`,
+  );
+}
+
+const INSTRUCTIONS_EN: Record<TestId, Instruction> = {
+  stroop1: {
+    title: 'Stroop 1 — Word Focus',
+    paragraphs: [
+      'A word naming a color will appear, printed in a color that may or may not match its meaning.',
+      'Respond to the WORD you read, ignoring the color it is printed in.',
+      'Press the key matching the first letter of the word, as quickly and accurately as possible.',
+    ],
+    keyHints: stroopKeyHints('en'),
+  },
+  stroop2: {
+    title: 'Stroop 2 — Color Focus',
+    paragraphs: [
+      'A word naming a color will appear, printed in a color that may or may not match its meaning.',
+      'Respond to the COLOR the word is printed in, ignoring what the word says.',
+      'Press the key matching the first letter of the color, as quickly and accurately as possible.',
+    ],
+    keyHints: stroopKeyHints('en'),
+  },
+  gonogo: {
+    title: 'Go / No-Go',
+    paragraphs: [
+      'Colored circles will appear in rapid succession.',
+      'Press the SPACE BAR as quickly as possible when you see a GREEN circle (Go).',
+      'Do NOT press anything when you see a RED circle (No-Go): you must withhold your response.',
+    ],
+    keyHints: ['SPACE BAR = green circle', 'No key = red circle'],
+  },
+  corsi: {
+    title: 'Corsi Block Task',
+    paragraphs: [
+      'You will see a fixed arrangement of 9 blocks. Some blocks will light up one after another.',
+      'When the sequence ends, reproduce it by clicking the blocks in the SAME order in which they lit up.',
+      'The sequences get progressively longer. Concentrate and remember the order.',
+    ],
+    keyHints: ['Use the mouse to click the blocks'],
+  },
+  nback: nBackInstruction(2, 'en'),
+  wcst: {
+    title: 'Wisconsin Card Sorting Test',
+    paragraphs: [
+      'You will see a card at the top. Match it to one of the 4 cards below by clicking on it.',
+      'You can match by color, shape, or number of symbols: you will NOT be told which rule is correct.',
+      'After each choice you will only see “Correct” or “Incorrect”. Use the feedback to discover the rule. Note: the rule may change without warning.',
+    ],
+    keyHints: ['Use the mouse to click the card'],
+  },
+  pvt: {
+    title: 'PVT — Psychomotor Vigilance',
+    paragraphs: [
+      'Keep your eyes on the screen. At unpredictable intervals, a counter will appear that starts at 0 and counts the milliseconds.',
+      'Press the SPACE BAR as quickly as possible AS SOON AS the number appears.',
+      'Try to stay focused: the test lasts about 10 minutes. The number of lapses (slow responses) is the main measure.',
+    ],
+    keyHints: ['SPACE BAR = stop the counter as quickly as possible'],
+  },
+  flanker: {
+    title: 'Flanker — Eriksen Arrows',
+    paragraphs: [
+      'A row of five symbols will appear at the center of the screen.',
+      'Respond to the direction of the CENTER arrow, ignoring the symbols on either side.',
+      'Sometimes the side symbols point in the opposite direction: ignore them. Respond as quickly and accurately as possible.',
+    ],
+    keyHints: ['← = center arrow points left', '→ = center arrow points right'],
+  },
+  sart: sartInstruction(3, 'en'),
+  mentalRotation: {
+    title: 'Mental Rotation',
+    paragraphs: [
+      'Two figures made of cubes will appear side by side.',
+      'Sometimes the figure on the right is the same as the one on the left, only rotated. Other times it is its mirror image and can never be superimposed on it.',
+      'Mentally rotate one figure to decide whether they are the same or different; respond as quickly as possible without making errors.',
+    ],
+    keyHints: ['← = SAME figures (only rotated)', '→ = DIFFERENT figures (mirror images)'],
+  },
+  trailMaking: {
+    title: 'Trail Making A/B',
+    paragraphs: [
+      'Circles are scattered on the screen. In Part A they are numbered: connect them in order, 1, 2, 3…',
+      'In Part B there are numbers and letters: connect them alternating between the two, 1, A, 2, B, 3, C…',
+      'Click the circles with the mouse or your finger as quickly as possible without making errors. If you make a mistake, the clock keeps running.',
+    ],
+    keyHints: ['Mouse or touch = click the next circle'],
+  },
+  visualSearch: {
+    title: 'Visual Search',
+    paragraphs: [
+      'A field with many colored shapes will appear. The target is an ORANGE CIRCLE.',
+      'Sometimes the target is present, sometimes it is not. Search for it and respond as quickly as possible without making errors.',
+      'The distractors vary: they may all differ from the target in color, or resemble it in shape or in color.',
+    ],
+    keyHints: ['← = orange circle PRESENT', '→ = orange circle ABSENT'],
+  },
+};
+
 /** Istruzioni di un test, adattate ai parametri scelti (livello n dell'N-Back, cifra bersaglio del SART). */
-export function instructionsFor(testId: TestId, params?: Record<string, unknown>): Instruction {
-  if (testId === 'nback') return nBackInstruction(Number(params?.n));
-  if (testId === 'sart') return sartInstruction(Number(params?.targetDigit));
-  return INSTRUCTIONS[testId];
+export function instructionsFor(testId: TestId, params?: Record<string, unknown>, language: Language = 'it'): Instruction {
+  if (testId === 'nback') return nBackInstruction(Number(params?.n), language);
+  if (testId === 'sart') return sartInstruction(Number(params?.targetDigit), language);
+  return language === 'en' ? INSTRUCTIONS_EN[testId] : INSTRUCTIONS[testId];
 }

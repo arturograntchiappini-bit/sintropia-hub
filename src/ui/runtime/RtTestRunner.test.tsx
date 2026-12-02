@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { I18nProvider } from '../../i18n/I18nProvider';
 import { RtTestRunner, type RtTestPlan } from './RtTestRunner';
 
 const trial = { condition: 'go', stimulusLabel: 'go' };
@@ -25,6 +26,18 @@ const renderRunner = (): ReturnType<typeof render> =>
   render(<RtTestRunner plan={makePlan()} startedAt="2026-01-01T00:00:00Z" onComplete={vi.fn()} onAbort={vi.fn()} />);
 
 describe('RtTestRunner', () => {
+  it('shows English progress and pause text in English', () => {
+    render(
+      <I18nProvider initial="en">
+        <RtTestRunner plan={makePlan()} startedAt="2026-01-01T00:00:00Z" onComplete={vi.fn()} onAbort={vi.fn()} />
+      </I18nProvider>,
+    );
+    expect(screen.getByText(/Practice · trial/)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: /paused/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume test' })).toBeInTheDocument();
+  });
+
   it('should_resume_into_practice_when_paused_during_practice', () => {
     renderRunner();
     expect(screen.getByText(/Pratica · trial/)).toBeInTheDocument();

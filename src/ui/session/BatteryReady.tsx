@@ -3,8 +3,14 @@
  */
 import { Button } from '../components/Button';
 import { instructionsFor } from '../content/instructions';
-import { TEST_CATALOG } from '../router';
+import { testMeta } from '../../i18n/catalog';
+import { useI18n, useLanguage, type Translations } from '../../i18n/I18nProvider';
 import type { TestId } from '../../engine/types';
+
+const TEXT: Translations<{ progress: (index: number, total: number) => string; start: string }> = {
+  it: { progress: (i, n) => `Test ${i} di ${n}`, start: 'Inizia il test' },
+  en: { progress: (i, n) => `Test ${i} of ${n}`, start: 'Start the test' },
+};
 
 interface BatteryReadyProps {
   testId: TestId;
@@ -15,12 +21,14 @@ interface BatteryReadyProps {
 }
 
 export function BatteryReady({ testId, params, index, total, onStart }: BatteryReadyProps): JSX.Element {
-  const ins = instructionsFor(testId, params);
-  const title = TEST_CATALOG.find((t) => t.id === testId)?.title ?? testId;
+  const t = useI18n(TEXT);
+  const { language } = useLanguage();
+  const ins = instructionsFor(testId, params, language);
+  const title = testMeta(testId, language).title;
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-paper px-6">
       <p className="eyebrow">
-        Test {index + 1} di {total}
+        {t.progress(index + 1, total)}
       </p>
       <h1 className="page-title mt-3 text-center">{title}</h1>
       <div className="mt-6 border border-line bg-accent-soft px-6 py-4">
@@ -33,7 +41,7 @@ export function BatteryReady({ testId, params, index, total, onStart }: BatteryR
         </ul>
       </div>
       <div className="mt-8">
-        <Button onClick={onStart}>Inizia il test</Button>
+        <Button onClick={onStart}>{t.start}</Button>
       </div>
     </div>
   );

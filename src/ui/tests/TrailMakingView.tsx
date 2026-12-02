@@ -14,6 +14,7 @@ import {
 import { RngStream, scoreTrailMaking } from '../../engine/backend';
 import { performanceClock } from '../../engine/clock';
 import type { TestResult, TrialResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
 
 interface TrailMakingViewProps {
   params: TrailMakingParams;
@@ -45,13 +46,50 @@ function buildBlocks(params: TrailMakingParams, seed: number, practice: boolean)
   return blocks;
 }
 
-const PART_TEXT: Record<TrailPart, string> = {
-  A: 'Collega i cerchi in ordine numerico: 1 → 2 → 3 …',
-  B: 'Collega alternando numeri e lettere in ordine: 1 → A → 2 → B → 3 …',
+const TEXT: Translations<{
+  partText: Record<TrailPart, string>;
+  practice: string;
+  test: string;
+  part: (p: TrailPart) => string;
+  hint: string;
+  start: string;
+  exit: string;
+  field: string;
+  circle: (label: string) => string;
+}> = {
+  it: {
+    partText: {
+      A: 'Collega i cerchi in ordine numerico: 1 → 2 → 3 …',
+      B: 'Collega alternando numeri e lettere in ordine: 1 → A → 2 → B → 3 …',
+    },
+    practice: 'Pratica',
+    test: 'Test',
+    part: (p) => `parte ${p}`,
+    hint: "Fai clic il più velocemente possibile senza staccarti dall'ordine. Se sbagli, il cerchio lampeggia in rosso e devi cercare quello giusto: il tempo continua a scorrere.",
+    start: 'Inizia',
+    exit: 'Esci senza salvare',
+    field: 'Campo dei cerchi',
+    circle: (label) => `Cerchio ${label}`,
+  },
+  en: {
+    partText: {
+      A: 'Connect the circles in numerical order: 1 → 2 → 3 …',
+      B: 'Connect the circles alternating numbers and letters in order: 1 → A → 2 → B → 3 …',
+    },
+    practice: 'Practice',
+    test: 'Test',
+    part: (p) => `Part ${p}`,
+    hint: 'Click as fast as you can without breaking the sequence. If you make a mistake, the circle flashes red and you must find the correct one: the clock keeps running.',
+    start: 'Start',
+    exit: 'Exit without saving',
+    field: 'Circle field',
+    circle: (label) => `Circle ${label}`,
+  },
 };
 
 export function TrailMakingView(props: TrailMakingViewProps): JSX.Element {
   const { params, sessionId, startedAt, seed } = props;
+  const t = useI18n(TEXT);
   const blocks = useMemo(() => buildBlocks(params, seed, props.practice ?? true), [params, seed, props.practice]);
   const [index, setIndex] = useState(0);
   const [running, setRunning] = useState(false);
@@ -104,15 +142,14 @@ export function TrailMakingView(props: TrailMakingViewProps): JSX.Element {
     return (
       <StimulusStage>
         <div className="mx-auto max-w-md border border-line bg-surface p-8 text-center">
-          <div className="eyebrow">{block.phase === 'practice' ? 'Pratica' : 'Test'} · parte {block.part}</div>
-          <p className="mt-4 text-base text-ink">{PART_TEXT[block.part]}</p>
+          <div className="eyebrow">{block.phase === 'practice' ? t.practice : t.test} · {t.part(block.part)}</div>
+          <p className="mt-4 text-base text-ink">{t.partText[block.part]}</p>
           <p className="mt-3 text-sm text-muted">
-            Fai clic il più velocemente possibile senza staccarti dall&apos;ordine. Se sbagli, il cerchio lampeggia in rosso e devi
-            cercare quello giusto: il tempo continua a scorrere.
+            {t.hint}
           </p>
           <div className="mt-6 flex flex-col gap-2">
-            <Button onClick={start}>Inizia</Button>
-            <Button variant="ghost" onClick={props.onAbort}>Esci senza salvare</Button>
+            <Button onClick={start}>{t.start}</Button>
+            <Button variant="ghost" onClick={props.onAbort}>{t.exit}</Button>
           </div>
         </div>
       </StimulusStage>
@@ -124,14 +161,14 @@ export function TrailMakingView(props: TrailMakingViewProps): JSX.Element {
     <StimulusStage
       statusBar={
         <div className="flex items-center justify-between">
-          <span>{PART_TEXT[block.part]}</span>
+          <span>{t.partText[block.part]}</span>
           <span className="tabular-nums">
-            {block.phase === 'practice' ? 'Pratica' : 'Test'} · parte {block.part} · {reached}/{block.circles.length}
+            {block.phase === 'practice' ? t.practice : t.test} · {t.part(block.part)} · {reached}/{block.circles.length}
           </span>
         </div>
       }
     >
-      <div className="relative" style={{ width: FIELD_PX, height: FIELD_PX }} role="group" aria-label="Campo dei cerchi">
+      <div className="relative" style={{ width: FIELD_PX, height: FIELD_PX }} role="group" aria-label={t.field}>
         <svg className="pointer-events-none absolute inset-0" width={FIELD_PX} height={FIELD_PX} aria-hidden="true">
           {links.slice(1).map((c, i) => (
             <line key={i} x1={(links[i] as TrailCircle).x * FIELD_PX} y1={(links[i] as TrailCircle).y * FIELD_PX} x2={c.x * FIELD_PX} y2={c.y * FIELD_PX} stroke="currentColor" strokeWidth={2} className="text-accent" />
@@ -144,7 +181,7 @@ export function TrailMakingView(props: TrailMakingViewProps): JSX.Element {
             // Il puntatore registra il tempo al contatto (solo tasto primario); Invio/Spazio da tastiera arrivano come click senza puntatore.
             onPointerDown={(e) => { if (e.button === 0) click(i); }}
             onClick={(e) => { if (e.detail === 0) click(i); }}
-            aria-label={`Cerchio ${c.label}`}
+            aria-label={t.circle(c.label)}
             className={`absolute flex items-center justify-center rounded-full border-2 bg-paper font-semibold text-ink ${
               wrong === i ? 'border-danger text-danger' : i < reached ? 'border-accent bg-accent-soft' : 'border-ink'
             }`}

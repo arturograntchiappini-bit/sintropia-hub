@@ -18,6 +18,7 @@ import type { Route } from './ui/router';
 import type { AllParams } from './config/defaults';
 import type { TestId, TestResult } from './engine/types';
 import { paperForTest } from './ui/science/papers';
+import { useLanguage } from './i18n/I18nProvider';
 
 // Solo la Home è nel bundle iniziale: le altre schermate si caricano alla prima visita.
 const TestRunner = lazy(() => import('./ui/screens/TestRunner').then((m) => ({ default: m.TestRunner })));
@@ -29,6 +30,7 @@ const Science = lazy(() => import('./ui/science/Science').then((m) => ({ default
 const SessionRunner = lazy(() => import('./ui/session/SessionRunner').then((m) => ({ default: m.SessionRunner })));
 
 export function App(): JSX.Element {
+  const { language } = useLanguage();
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const [settings, setSettings] = useState<AllParams>(() => loadSettings());
   const [prefs, setPrefs] = useState<Preferences>(() => loadPreferences());
@@ -87,7 +89,7 @@ export function App(): JSX.Element {
         return (
           <Science
             slug={route.slug}
-            backLabel={route.from === 'home' ? 'Home' : 'Torna al test'}
+            backLabel={route.from === 'home' ? 'Home' : language === 'en' ? 'Back to test' : 'Torna al test'}
             onSelectPaper={(slug) => setRoute({ ...route, slug })}
             onBack={() => setRoute(route.from === 'home' ? { name: 'home' } : { name: 'run', testId: route.from })}
           />

@@ -16,6 +16,42 @@ import { RngStream, scoreCorsi } from '../../engine/backend';
 import { realScheduler, performanceClock, type Cancel } from '../../engine/clock';
 import { UI_COLORS } from '../theme';
 import type { TestResult, TrialResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{
+  preparing: string;
+  intro: string;
+  startPractice: string;
+  skipPractice: string;
+  watch: string;
+  repeat: (done: number, total: number) => string;
+  correct: string;
+  incorrect: string;
+  block: (n: number) => string;
+}> = {
+  it: {
+    preparing: 'Preparazione…',
+    intro: 'Memorizza l’ordine in cui i blocchi si illuminano, poi riproducilo cliccando. Iniziamo con una breve pratica.',
+    startPractice: 'Inizia la pratica',
+    skipPractice: 'Salta pratica →',
+    watch: 'Osserva la sequenza…',
+    repeat: (done, total) => `Riproduci la sequenza — ${done}/${total}`,
+    correct: 'Corretto',
+    incorrect: 'Errato',
+    block: (n) => `Blocco ${n}`,
+  },
+  en: {
+    preparing: 'Preparing…',
+    intro: 'Remember the order in which the blocks light up, then reproduce it by clicking. We will start with a short practice.',
+    startPractice: 'Start practice',
+    skipPractice: 'Skip practice →',
+    watch: 'Watch the sequence…',
+    repeat: (done, total) => `Reproduce the sequence — ${done}/${total}`,
+    correct: 'Correct',
+    incorrect: 'Incorrect',
+    block: (n) => `Block ${n}`,
+  },
+};
 
 interface CorsiViewProps {
   params: CorsiParams;
@@ -37,6 +73,7 @@ interface PlannedTrial {
 
 export function CorsiView(props: CorsiViewProps): JSX.Element {
   const { params, sessionId, startedAt, seed } = props;
+  const t = useI18n(TEXT);
   const randRef = useRef(new RngStream(seed));
 
   const [phase, setPhase] = useState<Phase>('ready');
@@ -196,7 +233,7 @@ export function CorsiView(props: CorsiViewProps): JSX.Element {
     if (props.practice === false) {
       return (
         <StimulusStage>
-          <div className="text-muted">Preparazione…</div>
+          <div className="text-muted">{t.preparing}</div>
         </StimulusStage>
       );
     }
@@ -204,11 +241,10 @@ export function CorsiView(props: CorsiViewProps): JSX.Element {
       <StimulusStage>
         <div className="text-center">
           <p className="mb-6 max-w-md text-muted">
-            Memorizza l’ordine in cui i blocchi si illuminano, poi riproducilo cliccando.
-            Iniziamo con una breve pratica.
+            {t.intro}
           </p>
           <div className="flex items-center justify-center gap-3">
-            <Button onClick={nextPractice}>Inizia la pratica</Button>
+            <Button onClick={nextPractice}>{t.startPractice}</Button>
             <Button
               variant="secondary"
               onClick={() => {
@@ -216,7 +252,7 @@ export function CorsiView(props: CorsiViewProps): JSX.Element {
                 startTestLevel();
               }}
             >
-              Salta pratica →
+              {t.skipPractice}
             </Button>
           </div>
         </div>
@@ -226,13 +262,13 @@ export function CorsiView(props: CorsiViewProps): JSX.Element {
 
   const statusText =
     phase === 'presenting'
-      ? 'Osserva la sequenza…'
+      ? t.watch
       : phase === 'input'
-        ? `Riproduci la sequenza — ${clicked.length}/${current?.seq.indices.length ?? 0}`
+        ? t.repeat(clicked.length, current?.seq.indices.length ?? 0)
         : phase === 'feedback'
           ? lastCorrect
-            ? 'Corretto'
-            : 'Errato'
+            ? t.correct
+            : t.incorrect
           : '';
 
   return (
@@ -246,7 +282,7 @@ export function CorsiView(props: CorsiViewProps): JSX.Element {
               key={idx}
               onClick={() => handleBlockClick(idx)}
               disabled={phase !== 'input'}
-              aria-label={`Blocco ${idx + 1}`}
+              aria-label={t.block(idx + 1)}
               className="absolute rounded-md border transition-colors"
               style={{
                 left: `${b.x}%`,

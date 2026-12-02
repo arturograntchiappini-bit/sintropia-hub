@@ -4,6 +4,7 @@
  * Un nuovo test richiede un nuovo paper (lo verifica papers.test.ts).
  */
 import type { TestId } from '../../engine/types';
+import type { Language } from '../../i18n/language';
 
 export type PaperKind = 'test' | 'method' | 'reference';
 
@@ -118,15 +119,46 @@ export const PAPERS: readonly PaperMeta[] = [
   },
 ];
 
+/** Titolo e riga di sintesi in inglese; il titolo italiano e la sintesi italiana restano in PAPERS. */
+const EN_TEXT: Readonly<Record<string, { title: string; summary: string }>> = {
+  stroop: { title: 'Stroop Task', summary: 'The interference between reading a word and naming its ink color, and the two implemented variants.' },
+  gonogo: { title: 'Go / No-Go', summary: 'Inhibiting a prepared response: commission errors, omissions and RT stability.' },
+  corsi: { title: 'Corsi Block Task', summary: 'Visuospatial short-term memory: span, sequences and equivalent difficulty across administrations.' },
+  nback: { title: 'N-Back (2-back)', summary: 'Working memory as continuous updating: n-back targets and sensitivity d′.' },
+  wcst: { title: 'Wisconsin Card Sorting Test', summary: 'Cognitive flexibility: categories completed, perseverative errors and rule switching.' },
+  pvt: { title: 'PVT — Psychomotor Vigilance', summary: 'Sustained attention: reaction times to stimuli at variable intervals, lapses and false starts.' },
+  flanker: { title: 'Flanker — Eriksen Arrows', summary: 'Selective attention: interference from lateral distractors and conflict adaptation.' },
+  sart: { title: 'SART — Sustained Attention to Response Task', summary: 'A stream of digits with a single no-go digit: commission errors, pre-error timing and the speed-accuracy trade-off.' },
+  'visual-search': { title: 'Visual Search', summary: 'Finding an orange circle among distractors: feature and conjunction search slopes.' },
+  'mental-rotation': { title: 'Mental Rotation', summary: 'Identical or mirrored block figures: response time grows with the angle of rotation.' },
+  'trail-making': { title: 'Trail Making A/B', summary: 'Connecting circles in order, first numbers then alternating numbers and letters: speed and cognitive flexibility.' },
+  'validazione-rt': { title: 'Reaction time validation', summary: 'How reaction times are treated before analysis: anticipations, omissions and outliers.' },
+  'migrazione-rust': { title: 'Migrating the engines from TypeScript to Rust', summary: 'Experimental demonstration that the Rust engines reproduce the TypeScript ones: golden fixtures, fuzzing, properties and performance.' },
+  bibliography: { title: 'Bibliography', summary: 'All sources cited in the papers, in APA format with DOIs.' },
+};
+
+/** Titolo e sintesi del paper nella lingua richiesta. */
+export function paperText(paper: PaperMeta, language: Language): { title: string; summary: string } {
+  return (language === 'en' && EN_TEXT[paper.slug]) || { title: paper.title, summary: paper.summary };
+}
+
+export const PAPER_TITLE_SUFFIX = / — (Riferimenti scientifici|Scientific references)$/;
+
 const SOURCES = import.meta.glob('../../../docs/scientific/*.md', {
+  query: '?raw',
+  import: 'default',
+}) as Record<string, () => Promise<string>>;
+
+const EN_SOURCES = import.meta.glob('../../../docs/scientific/en/*.md', {
   query: '?raw',
   import: 'default',
 }) as Record<string, () => Promise<string>>;
 
 const SLUG_PATTERN = /([^/\\]+)\.md$/;
 
-function loaderFor(slug: string): (() => Promise<string>) | undefined {
-  const entry = Object.entries(SOURCES).find(([path]) => SLUG_PATTERN.exec(path)?.[1] === slug);
+function loaderFor(slug: string, language: Language): (() => Promise<string>) | undefined {
+  const sources = language === 'en' ? EN_SOURCES : SOURCES;
+  const entry = Object.entries(sources).find(([path]) => SLUG_PATTERN.exec(path)?.[1] === slug);
   return entry?.[1];
 }
 
@@ -139,14 +171,14 @@ export function paperForTest(testId: TestId): PaperMeta | undefined {
   return PAPERS.find((paper) => paper.testIds.includes(testId));
 }
 
-/** Slug dei file markdown effettivamente presenti in docs/scientific. */
-export function availableSlugs(): string[] {
-  return Object.keys(SOURCES).flatMap((path) => SLUG_PATTERN.exec(path)?.[1] ?? []);
+/** Slug dei file markdown effettivamente presenti in docs/scientific (o in docs/scientific/en). */
+export function availableSlugs(language: Language = 'it'): string[] {
+  return Object.keys(language === 'en' ? EN_SOURCES : SOURCES).flatMap((path) => SLUG_PATTERN.exec(path)?.[1] ?? []);
 }
 
-/** Carica il testo markdown di un paper; rifiuta se lo slug non è registrato. */
-export async function loadPaper(slug: string): Promise<string> {
-  const load = findPaper(slug) && loaderFor(slug);
+/** Carica il testo markdown di un paper nella lingua richiesta; rifiuta se lo slug non è registrato. */
+export async function loadPaper(slug: string, language: Language = 'it'): Promise<string> {
+  const load = findPaper(slug) && loaderFor(slug, language);
   if (!load) throw new Error(`Paper non trovato: ${slug}`);
   return load();
 }

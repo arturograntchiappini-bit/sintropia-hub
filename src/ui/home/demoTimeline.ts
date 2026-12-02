@@ -1,3 +1,5 @@
+import type { Language } from '../../i18n/language';
+
 /** Protocollo di esempio della simulazione in Home: solo illustrativo, non dati reali. */
 export interface DemoPhase {
   name: string;
@@ -45,6 +47,13 @@ const HOLD_PER_PIN = HOLD_DUE_SECONDS + HOLD_TEST_SECONDS;
 
 export const DEMO_LOOP_SECONDS =
   DEMO_TOTAL_MINUTES / DEMO_MINUTES_PER_SECOND + DEMO_PINS.length * HOLD_PER_PIN + HOLD_END_SECONDS;
+
+const PHASE_NAMES_EN: Readonly<Record<string, string>> = { Baseline: 'Baseline', Esposizione: 'Exposure', Recupero: 'Recovery' };
+
+/** Nome della fase nella lingua scelta (i nomi in DEMO_PHASES sono le chiavi italiane). */
+export function phaseLabel(name: string, language: Language): string {
+  return language === 'en' ? (PHASE_NAMES_EN[name] ?? name) : name;
+}
 
 export function phaseAtMinute(minute: number): DemoPhase {
   const found = DEMO_PHASES.find((phase) => minute >= phase.from && minute < phase.to);

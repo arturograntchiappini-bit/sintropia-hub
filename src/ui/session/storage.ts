@@ -4,6 +4,7 @@
  * @see docs/superpowers/specs/2026-07-07-feature-sessione-design.md
  */
 import type { SessionTemplate, SessionRun, SessionPhase, TimePin, BatteryItem, SessionTestResult } from '../../engine/session/model';
+import type { Language } from '../../i18n/language';
 import { isTestKey, sanitizeParams } from '../params/sanitize';
 
 const TEMPLATES_KEY = 'ciriaf-cth-session-templates-v1';
@@ -113,10 +114,11 @@ export function exportTemplateJson(template: SessionTemplate): string {
 }
 
 /** Valida e deserializza un modello importato (file non fidato); lancia se la struttura non è valida. */
-export function importTemplateJson(textInput: string): SessionTemplate {
-  if (textInput.length > MAX_IMPORT_BYTES) throw new Error('File di protocollo troppo grande.');
+export function importTemplateJson(textInput: string, language: Language = 'it'): SessionTemplate {
+  const en = language === 'en';
+  if (textInput.length > MAX_IMPORT_BYTES) throw new Error(en ? 'Protocol file too large.' : 'File di protocollo troppo grande.');
   const template = parseTemplate(JSON.parse(textInput));
-  if (!template) throw new Error('File di protocollo non valido: mancano "name" o "phases".');
+  if (!template) throw new Error(en ? 'Invalid protocol file: "name" or "phases" is missing.' : 'File di protocollo non valido: mancano "name" o "phases".');
   return template;
 }
 

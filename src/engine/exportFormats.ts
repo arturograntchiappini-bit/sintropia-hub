@@ -5,6 +5,8 @@
  */
 import { csvField, trialCsvValues } from './export';
 import type { SummaryMetric, TestResult, TrialResult } from './types';
+import type { Language } from '../i18n/language';
+import { metricLabel, metricUnit } from '../i18n/metricLabels';
 
 /** `it`: separatore ';' e virgola decimale (Excel italiano). `intl`: separatore ',' e punto decimale (R, Python, Excel inglese). */
 export type CsvLocale = 'it' | 'intl';
@@ -72,20 +74,46 @@ function htmlRows(pairs: readonly (readonly [string, string])[]): string {
   return pairs.map(([k, v]) => `<tr><th scope="row">${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join('');
 }
 
+/** Testi fissi del report HTML (l'unico export pensato per le persone: segue la lingua). */
+const REPORT_TEXT: Record<Language, { session: string; started: string; exported: string; testTrials: (n: number) => string; metrics: string; params: string; footer: string }> = {
+  it: {
+    session: 'Codice sessione',
+    started: 'avviata il',
+    exported: 'esportata il',
+    testTrials: (n) => `${n} trial di test`,
+    metrics: 'Metriche',
+    params: 'Parametri usati',
+    footer: 'I trial singoli, con i flag di validazione, sono nel CSV o nel JSON della stessa sessione.',
+  },
+  en: {
+    session: 'Session code',
+    started: 'started on',
+    exported: 'exported on',
+    testTrials: (n) => `${n} test ${n === 1 ? 'trial' : 'trials'}`,
+    metrics: 'Metrics',
+    params: 'Parameters used',
+    footer: 'Individual trials, with their validation flags, are in the CSV or JSON file of the same session.',
+  },
+};
+
 /** Report HTML autonomo (nessuno script, stile in linea): si apre nel browser e si stampa o salva in PDF. */
-export function toHtmlReport(result: TestResult, title: string, exportedAt: string = new Date().toISOString()): string {
-  const metrics = result.summary.map((m) => [m.label, `${m.value}${m.unit ? ` ${m.unit}` : ''}`] as const);
+export function toHtmlReport(result: TestResult, title: string, exportedAt: string = new Date().toISOString(), language: Language = 'it'): string {
+  const t = REPORT_TEXT[language];
+  const metrics = result.summary.map((m) => {
+    const unit = metricUnit(m.unit, language);
+    return [metricLabel(m.label, language), `${m.value}${unit ? ` ${unit}` : ''}`] as const;
+  });
   const params = Object.entries(result.params).map(([k, v]) => [k, String(v)] as const);
   const testTrials = result.trials.filter((t) => t.phase === 'test').length;
   return `<!doctype html>
-<html lang="it"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${language}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)} — ${escapeHtml(result.sessionId)}</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#111}h1{font-size:1.6rem;margin:.2rem 0}h2{font-size:1rem;margin:2rem 0 .5rem;text-transform:uppercase;letter-spacing:.08em;color:#444}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #ddd}th{font-weight:500;width:60%}td{font-variant-numeric:tabular-nums}.meta{color:#555;font-size:.85rem}@media print{body{margin:0}}</style></head>
 <body><p class="meta">Sintropia — Cognitive tests Hub</p><h1>${escapeHtml(title)}</h1>
-<p class="meta">Codice sessione ${escapeHtml(result.sessionId)} · avviata il ${escapeHtml(result.startedAt)} · esportata il ${escapeHtml(exportedAt)} · ${testTrials} trial di test</p>
-<h2>Metriche</h2><table>${htmlRows(metrics)}</table>
-<h2>Parametri usati</h2><table>${htmlRows(params)}</table>
-<p class="meta">I trial singoli, con i flag di validazione, sono nel CSV o nel JSON della stessa sessione.</p></body></html>`;
+<p class="meta">${t.session} ${escapeHtml(result.sessionId)} · ${t.started} ${escapeHtml(result.startedAt)} · ${t.exported} ${escapeHtml(exportedAt)} · ${t.testTrials(testTrials)}</p>
+<h2>${t.metrics}</h2><table>${htmlRows(metrics)}</table>
+<h2>${t.params}</h2><table>${htmlRows(params)}</table>
+<p class="meta">${t.footer}</p></body></html>`;
 }
 
 export type ExportFormat = 'csv-it' | 'csv-intl' | 'summary-csv' | 'events-tsv' | 'json' | 'html';

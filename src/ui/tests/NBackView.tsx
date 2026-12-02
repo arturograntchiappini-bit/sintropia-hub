@@ -10,6 +10,17 @@ import { type NBackParams, type NBackStimulus } from '../../engine/tests/nback';
 import { generateNBackSeeded, scoreNBack } from '../../engine/backend';
 import { nBackInstruction } from '../content/instructions';
 import type { TestResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{ hint: (n: number) => string }> = {
+  it: { hint: (n) => nBackInstruction(n).keyHints[0] ?? '' },
+  en: {
+    hint: (n) => {
+      const level = Number.isInteger(n) && n >= 1 && n <= 3 ? n : 2; // same clamp as nBackInstruction
+      return `SPACE BAR = the letter is the same as ${level === 1 ? '1 step' : `${level} steps`} back`;
+    },
+  },
+};
 
 interface NBackViewProps {
   params: NBackParams;
@@ -28,6 +39,7 @@ function toSpec(s: NBackStimulus): TrialSpec {
 }
 
 export function NBackView(props: NBackViewProps): JSX.Element {
+  const t = useI18n(TEXT);
   const { params, sessionId, startedAt, seed } = props;
   const practice = generateNBackSeeded({ ...params, nTrials: params.practiceTrials }, seed + 1).map(
     toSpec,
@@ -58,7 +70,7 @@ export function NBackView(props: NBackViewProps): JSX.Element {
       const s = t.data as NBackStimulus;
       return <span className="text-8xl font-bold text-ink">{s.letter}</span>;
     },
-    statusHint: `${nBackInstruction(params.n).keyHints[0]}`,
+    statusHint: t.hint(params.n),
     score: (trials) => scoreNBack(trials),
   };
 

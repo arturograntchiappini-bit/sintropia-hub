@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Home } from './Home';
 import { TEST_CATALOG } from '../router';
+import { I18nProvider } from '../../i18n/I18nProvider';
 
 const noop = (): void => {};
 
@@ -95,5 +96,24 @@ describe('Home', () => {
   it('passa al fallback statico quando WebGL non è disponibile', async () => {
     const { container } = render(<Home onSelectTest={noop} onOpenSettings={noop} onOpenSession={noop} onOpenScience={noop} />);
     await waitFor(() => expect(container.querySelector('[data-render]')).toHaveAttribute('data-render', 'fallback'));
+  });
+
+  it('shows the English catalog, brain region and panels with the English language', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <I18nProvider initial="en">
+        <Home onSelectTest={noop} onOpenSettings={noop} onOpenSession={noop} onOpenScience={noop} />
+      </I18nProvider>,
+    );
+    const catalog = container.querySelector('#test') as HTMLElement;
+    expect(within(catalog).getByText('Wisconsin Card Sorting Test')).toBeInTheDocument();
+    expect(within(catalog).getByText('Stroop 1 — Word Focus')).toBeInTheDocument();
+    expect(within(catalog).getAllByRole('button', { name: /Start test/ })).toHaveLength(TEST_CATALOG.length);
+    await user.hover(within(catalog).getByRole('button', { name: /Corsi Block Task/ }));
+    expect(screen.getByText('Parietal', { selector: 'dd' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open session mode' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read the paper: Flanker — Eriksen Arrows' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open source code \(MIT license\)/ })).toBeInTheDocument();
+    expect(screen.getByText('Student and developer')).toBeInTheDocument();
   });
 });

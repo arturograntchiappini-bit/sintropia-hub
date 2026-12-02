@@ -11,8 +11,8 @@ la verificabilità del software è parte della validità del metodo.
 
 ## Obiettivi
 
-- Scelta della lingua (italiano / inglese) nel sito e nell'app desktop, persistita; prima visita: lingua del
-  browser/sistema se inglese, altrimenti italiano.
+- Scelta della lingua (italiano / inglese) nel sito e nell'app desktop, persistita; prima visita: italiano se il
+  browser/sistema è in italiano, altrimenti inglese (chi non legge l'italiano capisce l'inglese più spesso).
 - Traduzione integrale: interfaccia, istruzioni dei test, nomi delle metriche nei risultati, report HTML, i 14 paper
   di `docs/scientific/` (in `docs/scientific/en/`), README (`README.en.md`).
 - Stroop valido in inglese: parole RED/GREEN/BLUE/YELLOW, tasti R/G/B/Y.

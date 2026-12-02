@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLanguage } from '../../i18n/I18nProvider';
 import { isSafeHref, type Block, type Inline } from './markdown';
 
 interface MarkdownViewProps {
@@ -84,7 +85,7 @@ function renderLink(node: Extract<Inline, { kind: 'link' }>, key: number, onOpen
   return <Fragment key={key}>{children}</Fragment>;
 }
 
-function renderBlock(block: Block, index: number, onOpenPaper?: (slug: string) => void): ReactNode {
+function renderBlock(block: Block, index: number, tableLabel: string, onOpenPaper?: (slug: string) => void): ReactNode {
   switch (block.kind) {
     case 'heading': {
       const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4';
@@ -116,7 +117,7 @@ function renderBlock(block: Block, index: number, onOpenPaper?: (slug: string) =
       );
     case 'table':
       return (
-        <div key={index} className="prose-table" role="group" aria-label="Tabella scorrevole" tabIndex={0}>
+        <div key={index} className="prose-table" role="group" aria-label={tableLabel} tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -154,5 +155,6 @@ function renderBlock(block: Block, index: number, onOpenPaper?: (slug: string) =
 
 /** Rende l'albero prodotto da parseMarkdown solo con elementi React: nessun HTML grezzo, nessuna iniezione possibile. */
 export function MarkdownView({ blocks, onOpenPaper }: MarkdownViewProps): JSX.Element {
-  return <div className="prose-paper">{blocks.map((block, index) => renderBlock(block, index, onOpenPaper))}</div>;
+  const { language } = useLanguage();
+  return <div className="prose-paper">{blocks.map((block, index) => renderBlock(block, index, language === 'en' ? 'Scrollable table' : 'Tabella scorrevole', onOpenPaper))}</div>;
 }

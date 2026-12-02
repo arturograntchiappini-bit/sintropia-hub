@@ -7,6 +7,12 @@ import type { TrialSpec } from '../runtime/sequencer';
 import { type FlankerParams, type FlankerStimulus } from '../../engine/tests/flanker';
 import { generateFlankerSeeded, scoreFlanker } from '../../engine/backend';
 import type { TestResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{ stimulus: string; hint: string }> = {
+  it: { stimulus: 'Stimolo flanker', hint: 'FRECCE ← → secondo la freccia CENTRALE; ignora quelle ai lati' },
+  en: { stimulus: 'Flanker stimulus', hint: 'ARROW KEYS ← → according to the CENTER arrow; ignore the ones at the sides' },
+};
 
 interface FlankerViewProps {
   params: FlankerParams;
@@ -45,6 +51,7 @@ function Glyph({ symbol }: { symbol: string }): JSX.Element {
 }
 
 export function FlankerView(props: FlankerViewProps): JSX.Element {
+  const t = useI18n(TEXT);
   const { params, sessionId, startedAt, seed } = props;
   const practice = generateFlankerSeeded({ ...params, nTrials: params.practiceTrials }, seed + 1).map(toSpec);
   const test = generateFlankerSeeded(params, seed).map(toSpec);
@@ -66,18 +73,18 @@ export function FlankerView(props: FlankerViewProps): JSX.Element {
     responseKeys: [KEY_BY_DIRECTION.left, KEY_BY_DIRECTION.right],
     expectsResponse: () => true,
     evaluate: (t, key) => key === KEY_BY_DIRECTION[(t.data as FlankerStimulus).direction],
-    renderStimulus: (t, show) => {
+    renderStimulus: (trial, show) => {
       if (!show) return null;
-      const { arrows } = t.data as FlankerStimulus;
+      const { arrows } = trial.data as FlankerStimulus;
       return (
-        <div className="flex items-center gap-2 text-ink" role="img" aria-label="Stimolo flanker">
+        <div className="flex items-center gap-2 text-ink" role="img" aria-label={t.stimulus}>
           {Array.from(arrows).map((symbol, i) => (
             <Glyph key={i} symbol={symbol} />
           ))}
         </div>
       );
     },
-    statusHint: 'FRECCE ← → secondo la freccia CENTRALE; ignora quelle ai lati',
+    statusHint: t.hint,
     score: scoreFlanker,
   };
 
