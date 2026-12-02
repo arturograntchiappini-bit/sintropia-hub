@@ -139,9 +139,9 @@ export function Hero({ focus, onOpenSession, onOpenSettings, onOpenScience }: He
           <span className="mask-line"><span style={{ '--delay': '360ms' } as React.CSSProperties}>{t.titleBottom}<span className="text-accent">.</span></span></span>
         </h1>
 
-        <div className="mt-8 grid items-end gap-8 md:grid-cols-[minmax(0,30rem)_1fr]">
+        <div className="mt-8 grid items-end gap-8 md:grid-cols-[minmax(0,32rem)_1fr]">
           <div className="rise" style={{ '--delay': '700ms' } as React.CSSProperties}>
-            <p className="text-base leading-relaxed text-muted">
+            <p className="max-w-[30rem] text-base leading-relaxed text-muted">
               {t.lead(countWord(TEST_CATALOG.length, language))} {t.privacy}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
@@ -162,9 +162,10 @@ export function Hero({ focus, onOpenSession, onOpenSettings, onOpenScience }: He
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`${t.repository} (${t.newTab})`}
-                className="inline-flex min-h-[48px] items-center gap-3 border border-line px-6 font-mono text-[12px] font-medium uppercase tracking-[0.16em] text-ink transition-colors duration-200 hover:border-accent"
+                title={t.repository}
+                className="inline-flex h-12 w-12 items-center justify-center border border-line text-ink transition-colors duration-200 hover:border-accent hover:text-accent-glow"
               >
-                <GitHubMark /> {t.repository} <span aria-hidden>↗</span>
+                <GitHubMark className="h-5 w-5" />
               </a>
             </div>
           </div>
