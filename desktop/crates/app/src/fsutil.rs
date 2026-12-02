@@ -3,6 +3,8 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
 
+use sintropia_content::i18n::Lang;
+
 /// Tetto per i file di configurazione e di protocollo (un file reale pesa pochi KiB).
 pub const MAX_CONFIG_BYTES: u64 = 2 * 1024 * 1024;
 /// Tetto per risultati e sessioni (migliaia di trial in JSON).
@@ -10,15 +12,21 @@ pub const MAX_RESULT_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Legge un file di testo UTF-8 rifiutando quelli oltre `max_bytes`, senza caricarli in memoria.
 pub fn read_text_capped(path: &Path, max_bytes: u64) -> Result<String, String> {
+    read_text_capped_in(path, max_bytes, Lang::It)
+}
+
+/// Come `read_text_capped`, con il messaggio d'errore nella lingua data.
+pub fn read_text_capped_in(path: &Path, max_bytes: u64, lang: Lang) -> Result<String, String> {
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     let mut text = String::new();
     file.take(max_bytes + 1)
         .read_to_string(&mut text)
         .map_err(|e| e.to_string())?;
     if text.len() as u64 > max_bytes {
-        return Err(format!(
-            "il file supera il limite di {} MiB",
-            max_bytes / (1024 * 1024)
+        let mib = max_bytes / (1024 * 1024);
+        return Err(lang.pick(
+            format!("il file supera il limite di {mib} MiB"),
+            format!("the file exceeds the {mib} MiB limit"),
         ));
     }
     Ok(text)
@@ -26,6 +34,11 @@ pub fn read_text_capped(path: &Path, max_bytes: u64) -> Result<String, String> {
 
 /// Scrive in un file temporaneo accanto alla destinazione e lo rinomina: un crash a metà non lascia file troncati.
 pub fn write_atomic(path: &Path, content: &[u8]) -> Result<(), String> {
+    write_atomic_in(path, content, Lang::It)
+}
+
+/// Come `write_atomic`, con il messaggio d'errore nella lingua data.
+pub fn write_atomic_in(path: &Path, content: &[u8], lang: Lang) -> Result<(), String> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = std::path::PathBuf::from(tmp);
@@ -37,7 +50,11 @@ pub fn write_atomic(path: &Path, content: &[u8]) -> Result<(), String> {
     };
     write().map_err(|e| {
         let _ = fs::remove_file(&tmp);
-        format!("scrittura {}: {e}", path.display())
+        let path = path.display();
+        lang.pick(
+            format!("scrittura {path}: {e}"),
+            format!("writing {path}: {e}"),
+        )
     })
 }
 
@@ -59,6 +76,8 @@ mod tests {
         fs::write(&path, "x".repeat(100)).unwrap();
         assert_eq!(read_text_capped(&path, 100).unwrap().len(), 100);
         assert!(read_text_capped(&path, 99).unwrap_err().contains("limite"));
+        let en = read_text_capped_in(&path, 99, Lang::En).unwrap_err();
+        assert!(en.contains("limit"));
         let _ = fs::remove_dir_all(dir);
     }
 

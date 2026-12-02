@@ -7,6 +7,7 @@ use eframe::egui::{
     StrokeKind, Vec2,
 };
 use serde_json::{Map, Value};
+use sintropia_content::i18n::Lang;
 use sintropia_core::rng::mulberry32;
 use sintropia_core::{Phase, TestId, TestResult, TrialResult};
 use sintropia_engines::trail_making::{
@@ -51,10 +52,16 @@ fn build_blocks(params: &Params, seed: u32, practice: bool) -> Vec<Block> {
     blocks
 }
 
-fn part_text(part: TrailPart) -> &'static str {
+fn part_text(part: TrailPart, lang: Lang) -> &'static str {
     match part {
-        TrailPart::A => "Collega i cerchi in ordine numerico: 1 – 2 – 3 …",
-        TrailPart::B => "Collega alternando numeri e lettere: 1 – A – 2 – B – 3 …",
+        TrailPart::A => lang.pick(
+            "Collega i cerchi in ordine numerico: 1 – 2 – 3 …",
+            "Connect the circles in numerical order: 1 → 2 → 3 …",
+        ),
+        TrailPart::B => lang.pick(
+            "Collega alternando numeri e lettere: 1 – A – 2 – B – 3 …",
+            "Connect the circles alternating numbers and letters in order: 1 → A → 2 → B → 3 …",
+        ),
     }
 }
 
@@ -72,6 +79,7 @@ pub struct TrailMakingRunner {
     result: Option<TestResult>,
     hint_a: Hint,
     hint_b: Hint,
+    lang: Lang,
     pause: PauseTimer,
 }
 
@@ -83,6 +91,7 @@ impl TrailMakingRunner {
         seed: u32,
         practice: bool,
         _feedback: bool,
+        lang: Lang,
     ) -> Self {
         Self {
             blocks: build_blocks(&params, seed, practice),
@@ -96,8 +105,21 @@ impl TrailMakingRunner {
             wrong: None,
             trials: Vec::new(),
             result: None,
-            hint_a: Hint::parse("Collega i cerchi in ordine numerico: 1 – 2 – 3"),
-            hint_b: Hint::parse("Alterna numeri e lettere: 1 – A – 2 – B – 3"),
+            hint_a: Hint::parse(
+                lang.pick(
+                    "Collega i cerchi in ordine numerico: 1 – 2 – 3",
+                    "Connect the circles in numerical order: 1 – 2 – 3",
+                ),
+                lang,
+            ),
+            hint_b: Hint::parse(
+                lang.pick(
+                    "Alterna numeri e lettere: 1 – A – 2 – B – 3",
+                    "Alternate numbers and letters: 1 – A – 2 – B – 3",
+                ),
+                lang,
+            ),
+            lang,
             pause: PauseTimer::default(),
         }
     }
@@ -202,8 +224,13 @@ impl TrailMakingRunner {
             center - vec2(0.0, 130.0),
             Align2::CENTER_CENTER,
             format!(
-                "{} · PARTE {}",
-                if practice { "PRATICA" } else { "TEST" },
+                "{} · {} {}",
+                if practice {
+                    self.lang.pick("PRATICA", "PRACTICE")
+                } else {
+                    "TEST"
+                },
+                self.lang.pick("PARTE", "PART"),
                 block.part.as_str()
             ),
             FontId::new(52.0, theme::display_family()),
@@ -212,18 +239,23 @@ impl TrailMakingRunner {
         p.text(
             center - vec2(0.0, 62.0),
             Align2::CENTER_CENTER,
-            part_text(block.part),
+            part_text(block.part, self.lang),
             FontId::proportional(20.0),
             chrome::TEXT,
         );
-        for (i, line) in [
-            "Fai clic il più velocemente possibile senza staccarti dall’ordine.",
-            "Se sbagli, il cerchio lampeggia in rosso e devi cercare quello giusto:",
-            "il tempo continua a scorrere.",
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        let lines = match self.lang {
+            Lang::It => [
+                "Fai clic il più velocemente possibile senza staccarti dall’ordine.",
+                "Se sbagli, il cerchio lampeggia in rosso e devi cercare quello giusto:",
+                "il tempo continua a scorrere.",
+            ],
+            Lang::En => [
+                "Click as fast as you can without breaking the sequence.",
+                "If you make a mistake, the circle flashes red and you must find the correct one:",
+                "the clock keeps running.",
+            ],
+        };
+        for (i, line) in lines.into_iter().enumerate() {
             p.text(
                 center + vec2(0.0, -34.0 + 24.0 * i as f32),
                 Align2::CENTER_CENTER,
@@ -233,7 +265,13 @@ impl TrailMakingRunner {
             );
         }
         let button = Rect::from_center_size(center + vec2(0.0, 92.0), vec2(220.0, 48.0));
-        chrome::button(ui, button, "Inizia", ButtonKind::Primary, None)
+        chrome::button(
+            ui,
+            button,
+            self.lang.pick("Inizia", "Start"),
+            ButtonKind::Primary,
+            None,
+        )
     }
 
     /// Disegna campo, linee e cerchi; ritorna il cerchio cliccato.
@@ -252,7 +290,11 @@ impl TrailMakingRunner {
         p.text(
             pos2(stage.area.center().x, stage.area.min.y + 22.0),
             Align2::CENTER_CENTER,
-            format!("PARTE {}", block.part.as_str()),
+            format!(
+                "{} {}",
+                self.lang.pick("PARTE", "PART"),
+                block.part.as_str()
+            ),
             FontId::monospace(14.0),
             theme::stimulus::MUTED,
         );
@@ -338,7 +380,7 @@ impl TestRunner for TrailMakingRunner {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) -> RunnerStatus {
-        let stage = chrome::Stage::begin(ui);
+        let stage = chrome::Stage::begin(ui, self.lang);
         if let Some(status) = self.pause_step(ui, &stage) {
             return status;
         }
@@ -356,7 +398,12 @@ impl TestRunner for TrailMakingRunner {
         stage.status_bar_with(
             self.hint(),
             Some(practice),
-            &format!("parte {} · {} / {total}", block.part.as_str(), self.reached),
+            &format!(
+                "{} {} · {} / {total}",
+                self.lang.pick("parte", "part"),
+                block.part.as_str(),
+                self.reached
+            ),
             fraction,
         );
         if self.run.is_none() {
@@ -382,7 +429,15 @@ mod tests {
             n_targets: 5,
             practice_targets: 3,
         };
-        TrailMakingRunner::new(params, "S", "2026-01-01T00:00:00.000Z", 7, practice, false)
+        TrailMakingRunner::new(
+            params,
+            "S",
+            "2026-01-01T00:00:00.000Z",
+            7,
+            practice,
+            false,
+            Lang::It,
+        )
     }
 
     #[test]

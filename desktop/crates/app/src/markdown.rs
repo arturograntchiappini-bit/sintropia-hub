@@ -504,7 +504,8 @@ testo
     #[test]
     fn should_parse_every_embedded_paper_without_panicking() {
         for p in crate::papers::PAPERS {
-            assert!(!parse_blocks(p.source).is_empty(), "{}", p.file);
+            assert!(!parse_blocks(p.source_it).is_empty(), "{}", p.file);
+            assert!(!parse_blocks(p.source_en).is_empty(), "{} en", p.file);
         }
     }
 }

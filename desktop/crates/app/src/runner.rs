@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use eframe::egui;
 use sintropia_core::{TestId, TestResult};
 
+use crate::views::RunContext;
 use crate::views_custom::{self, numbers_to_params, RunnerSpec};
 
 pub enum RunnerStatus {
@@ -23,21 +24,11 @@ pub trait TestRunner {
 pub fn create_runner(
     test: TestId,
     params: BTreeMap<String, f64>,
-    session_id: String,
-    started_at: String,
-    seed: u32,
-    practice: bool,
-    feedback_during_test: bool,
+    run: RunContext,
 ) -> Result<Box<dyn TestRunner>, String> {
-    use crate::views::{self, RunContext};
+    use crate::views;
+    let lang = run.lang;
     let params = crate::data::sanitize_params(test.as_str(), &params);
-    let run = RunContext {
-        session_id,
-        started_at,
-        seed,
-        practice,
-        feedback_during_test,
-    };
     match test {
         TestId::Stroop1 | TestId::Stroop2 => views::stroop::runner(test, &params, run),
         TestId::Gonogo => views::gonogo::runner(&params, run),
@@ -57,8 +48,14 @@ pub fn create_runner(
                 seed: run.seed,
                 practice: run.practice,
                 feedback: run.feedback_during_test,
+                lang: run.lang,
             })
-            .ok_or_else(|| format!("nessuna vista per {test}"))
+            .ok_or_else(|| {
+                lang.pick(
+                    format!("nessuna vista per {test}"),
+                    format!("no view for {test}"),
+                )
+            })
         }
     }
 }
@@ -73,11 +70,14 @@ pub fn session_factory(spec: &RunnerSpec) -> Option<Box<dyn TestRunner>> {
     create_runner(
         spec.test_id,
         numbers,
-        spec.session_id.to_string(),
-        spec.started_at.to_string(),
-        spec.seed,
-        spec.practice,
-        spec.feedback,
+        RunContext {
+            session_id: spec.session_id.to_string(),
+            started_at: spec.started_at.to_string(),
+            seed: spec.seed,
+            practice: spec.practice,
+            feedback_during_test: spec.feedback,
+            lang: spec.lang,
+        },
     )
     .ok()
 }

@@ -2,6 +2,7 @@
 use std::path::Path;
 
 use eframe::egui::{self, RichText, Ui};
+use sintropia_content::i18n::{metric_label, metric_unit, Lang};
 use sintropia_core::export::ExportFormat;
 
 use super::layout::{self, CONTENT_MAX_WIDTH};
@@ -19,11 +20,15 @@ impl SintropiaApp {
             .auto_shrink(false)
             .show(ui, |ui| {
                 widgets::centered_column(ui, CONTENT_MAX_WIDTH, |ui| {
+                    let lang = self.lang;
                     widgets::page_header(
                         ui,
-                        "Risultati",
-                        "Ultima somministrazione",
-                        "Metriche della sessione appena conclusa e salvataggio dei dati nei formati di analisi.",
+                        lang.pick("Risultati", "Results"),
+                        lang.pick("Ultima somministrazione", "Latest administration"),
+                        lang.pick(
+                            "Metriche della sessione appena conclusa e salvataggio dei dati nei formati di analisi.",
+                            "Metrics of the session just completed, and saving the data in analysis formats.",
+                        ),
                     );
                     if self.result.is_some() {
                         self.session_summary(ui);
@@ -33,18 +38,22 @@ impl SintropiaApp {
                         self.empty_results(ui);
                     }
                     self.open_saved_result(ui);
-                    widgets::footer(ui);
+                    widgets::footer(ui, lang);
                 });
             });
     }
 
     fn empty_results(&mut self, ui: &mut Ui) {
+        let lang = self.lang;
         let mut go_catalog = false;
         widgets::empty_state(
             ui,
-            "Nessun risultato",
-            "Non c’è ancora nessuna somministrazione in memoria. Esegui un test dal catalogo oppure apri un file JSON salvato in precedenza.",
-            |ui| go_catalog = widgets::primary_button(ui, "Vai al catalogo").clicked(),
+            lang.pick("Nessun risultato", "No results"),
+            lang.pick(
+                "Non c’è ancora nessuna somministrazione in memoria. Esegui un test dal catalogo oppure apri un file JSON salvato in precedenza.",
+                "There is no administration in memory yet. Run a test from the catalog or open a previously saved JSON file.",
+            ),
+            |ui| go_catalog = widgets::primary_button(ui, lang.pick("Vai al catalogo", "Go to catalog")).clicked(),
         );
         if go_catalog {
             self.navigate(Screen::Dashboard);
@@ -53,16 +62,23 @@ impl SintropiaApp {
 
     fn session_summary(&self, ui: &mut Ui) {
         let Some(result) = &self.result else { return };
+        let lang = self.lang;
         let title = data::TEST_CATALOG
             .iter()
             .find(|m| m.id == result.test_id)
-            .map_or_else(|| result.test_id.to_string(), |m| m.title.to_owned());
+            .map_or_else(
+                || result.test_id.to_string(),
+                |m| m.title(self.lang).to_owned(),
+            );
         theme::card_frame()
             .fill(theme::ACCENT_SOFT)
             .stroke(egui::Stroke::new(1.0, theme::ACCENT))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(theme::eyebrow("Codice sessione").color(theme::ACCENT_GLOW));
+                ui.label(
+                    theme::eyebrow(lang.pick("Codice sessione", "Session code"))
+                        .color(theme::ACCENT_GLOW),
+                );
                 ui.add(egui::Label::new(
                     RichText::new(&result.session_id).monospace().size(26.0),
                 ));
@@ -83,7 +99,8 @@ impl SintropiaApp {
 
     fn metrics_table(&self, ui: &mut Ui) {
         let Some(result) = &self.result else { return };
-        widgets::section_heading(ui, "Metriche");
+        let lang = self.lang;
+        widgets::section_heading(ui, lang.pick("Metriche", "Metrics"));
         theme::card_frame()
             .inner_margin(egui::Margin::ZERO)
             .show(ui, |ui| {
@@ -91,8 +108,11 @@ impl SintropiaApp {
                 if result.summary.is_empty() {
                     ui.add_space(space::L);
                     ui.label(
-                        RichText::new("  Nessuna metrica calcolata per questa somministrazione.")
-                            .color(theme::MUTED),
+                        RichText::new(lang.pick(
+                            "  Nessuna metrica calcolata per questa somministrazione.",
+                            "  No metrics computed for this administration.",
+                        ))
+                        .color(theme::MUTED),
                     );
                     ui.add_space(space::L);
                     return;
@@ -100,9 +120,9 @@ impl SintropiaApp {
                 let widths = layout::metric_columns(ui.available_width() - 2.0 * space::L);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 metric_row(ui, &widths, theme::ELEVATED, |ui, column| match column {
-                    0 => ui.label(theme::eyebrow("Metrica")),
-                    1 => ui.label(theme::eyebrow("Valore")),
-                    _ => ui.label(theme::eyebrow("Unità")),
+                    0 => ui.label(theme::eyebrow(lang.pick("Metrica", "Metric"))),
+                    1 => ui.label(theme::eyebrow(lang.pick("Valore", "Value"))),
+                    _ => ui.label(theme::eyebrow(lang.pick("Unità", "Unit"))),
                 });
                 for (i, m) in result.summary.iter().enumerate() {
                     let fill = if i % 2 == 0 {
@@ -111,7 +131,9 @@ impl SintropiaApp {
                         theme::PAPER
                     };
                     metric_row(ui, &widths, fill, |ui, column| match column {
-                        0 => ui.add(egui::Label::new(RichText::new(&m.label)).wrap()),
+                        0 => ui.add(
+                            egui::Label::new(RichText::new(metric_label(&m.label, lang))).wrap(),
+                        ),
                         1 => ui.label(
                             RichText::new(m.value.to_string())
                                 .monospace()
@@ -119,7 +141,7 @@ impl SintropiaApp {
                                 .color(theme::ACCENT_GLOW),
                         ),
                         _ => ui.label(
-                            RichText::new(m.unit.as_deref().unwrap_or(""))
+                            RichText::new(metric_unit(m.unit.as_deref().unwrap_or(""), lang))
                                 .monospace()
                                 .color(theme::MUTED),
                         ),
@@ -129,14 +151,18 @@ impl SintropiaApp {
     }
 
     fn export_list(&mut self, ui: &mut Ui) {
-        widgets::section_heading(ui, "Esporta i dati");
+        let lang = self.lang;
+        widgets::section_heading(ui, lang.pick("Esporta i dati", "Export data"));
         let dir = storage::export_dir();
         ui.add(
             egui::Label::new(
-                RichText::new(format!("I file vengono salvati in {}", dir.display()))
-                    .monospace()
-                    .size(theme::LABEL_SIZE)
-                    .color(theme::MUTED),
+                RichText::new(lang.pick(
+                    format!("I file vengono salvati in {}", dir.display()),
+                    format!("Files are saved to {}", dir.display()),
+                ))
+                .monospace()
+                .size(theme::LABEL_SIZE)
+                .color(theme::MUTED),
             )
             .wrap(),
         );
@@ -144,7 +170,7 @@ impl SintropiaApp {
         self.export_outcome_banner(ui, &dir);
         let mut chosen = None;
         for format in ExportFormat::ALL {
-            if export_card(ui, format) {
+            if export_card(ui, format, lang) {
                 chosen = Some(format);
             }
             ui.add_space(space::S);
@@ -161,13 +187,15 @@ impl SintropiaApp {
                 widgets::notice(ui, NoticeKind::Error, message);
             }
             Some(Outcome::Saved(path)) => {
-                widgets::notice(
-                    ui,
-                    NoticeKind::Info,
-                    &format!("Salvato: {}", path.display()),
+                let saved = self.lang.pick(
+                    format!("Salvato: {}", path.display()),
+                    format!("Saved: {}", path.display()),
                 );
+                widgets::notice(ui, NoticeKind::Info, &saved);
                 ui.add_space(space::S);
-                if widgets::secondary_button(ui, "Apri cartella").clicked() {
+                if widgets::secondary_button(ui, self.lang.pick("Apri cartella", "Open folder"))
+                    .clicked()
+                {
                     let _ = std::fs::create_dir_all(dir);
                     let _ = std::process::Command::new("explorer").arg(dir).spawn();
                 }
@@ -178,18 +206,25 @@ impl SintropiaApp {
 
     fn export_as(&mut self, format: ExportFormat, dir: &Path) {
         let Some(result) = &self.result else { return };
-        self.export_outcome = Some(match storage::save_export(result, format, dir) {
+        self.export_outcome = Some(match storage::save_export(result, format, dir, self.lang) {
             Ok(path) => Outcome::Saved(path),
             Err(e) => Outcome::Failed(e),
         });
     }
 
     fn open_saved_result(&mut self, ui: &mut Ui) {
-        widgets::section_heading(ui, "Apri un risultato salvato");
+        let lang = self.lang;
+        widgets::section_heading(
+            ui,
+            lang.pick("Apri un risultato salvato", "Open a saved result"),
+        );
         ui.add(
             egui::Label::new(
-                RichText::new("Incolla il percorso di un file JSON esportato da Sintropia.")
-                    .color(theme::MUTED),
+                RichText::new(lang.pick(
+                    "Incolla il percorso di un file JSON esportato da Sintropia.",
+                    "Paste the path of a JSON file exported by Sintropia.",
+                ))
+                .color(theme::MUTED),
             )
             .wrap(),
         );
@@ -202,7 +237,8 @@ impl SintropiaApp {
                 .margin(egui::Margin::symmetric(10, 10));
             let response = ui.add(field);
             let submitted = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            load = widgets::secondary_button(ui, "Carica").clicked() || submitted;
+            load =
+                widgets::secondary_button(ui, lang.pick("Carica", "Load")).clicked() || submitted;
         });
         if load {
             self.load_saved_result();
@@ -214,7 +250,7 @@ impl SintropiaApp {
     }
 
     fn load_saved_result(&mut self) {
-        match storage::load_result(Path::new(self.result_path_input.trim())) {
+        match storage::load_result(Path::new(self.result_path_input.trim()), self.lang) {
             Ok(result) => {
                 self.result = Some(result);
                 self.load_error = None;
@@ -226,7 +262,7 @@ impl SintropiaApp {
 }
 
 /// Riga di esportazione: nome, descrizione e pulsante. Ritorna `true` se premuto.
-fn export_card(ui: &mut Ui, format: ExportFormat) -> bool {
+fn export_card(ui: &mut Ui, format: ExportFormat, lang: Lang) -> bool {
     let mut clicked = false;
     theme::card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -234,16 +270,17 @@ fn export_card(ui: &mut Ui, format: ExportFormat) -> bool {
             let text_width = (ui.available_width() - EXPORT_BUTTON_COLUMN - space::L).max(160.0);
             ui.vertical(|ui| {
                 ui.set_width(text_width);
-                ui.label(RichText::new(storage::format_label(format)).size(16.0));
+                ui.label(RichText::new(storage::format_label(format, lang)).size(16.0));
                 ui.add(
                     egui::Label::new(
-                        RichText::new(storage::format_description(format)).color(theme::MUTED),
+                        RichText::new(storage::format_description(format, lang))
+                            .color(theme::MUTED),
                     )
                     .wrap(),
                 );
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                clicked = widgets::primary_button(ui, "Salva").clicked();
+                clicked = widgets::primary_button(ui, lang.pick("Salva", "Save")).clicked();
             });
         });
     });

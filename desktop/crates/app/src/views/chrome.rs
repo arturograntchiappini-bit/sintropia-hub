@@ -8,6 +8,8 @@ use eframe::egui::{
     Stroke, StrokeKind, Ui, Vec2,
 };
 
+use sintropia_content::i18n::Lang;
+
 use crate::theme::{self, stimulus};
 
 /// Altezza della barra di stato (punti egui: il DPI è già gestito da egui).
@@ -33,10 +35,11 @@ pub struct Stage {
     pub rect: Rect,
     /// `rect` senza la barra di stato: dove si disegnano gli stimoli.
     pub area: Rect,
+    pub lang: Lang,
 }
 
 impl Stage {
-    pub fn begin(ui: &mut Ui) -> Self {
+    pub fn begin(ui: &mut Ui, lang: Lang) -> Self {
         let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, stimulus::PAPER);
@@ -45,6 +48,7 @@ impl Stage {
             painter,
             rect,
             area,
+            lang,
         }
     }
 
@@ -96,7 +100,11 @@ impl Stage {
             pill(
                 &self.painter,
                 Pos2::new(counter_pos.x - 12.0, y),
-                if practice { "PRATICA" } else { "TEST" },
+                if practice {
+                    self.lang.pick("PRATICA", "PRACTICE")
+                } else {
+                    "TEST"
+                },
                 practice,
             );
         }
@@ -114,7 +122,7 @@ impl Stage {
         self.painter.text(
             Pos2::new(self.rect.min.x + MARGIN + width + 8.0, y),
             Align2::LEFT_CENTER,
-            "pausa",
+            self.lang.pick("pausa", "pause"),
             FontId::proportional(13.0),
             stimulus::MUTED,
         );
@@ -181,11 +189,14 @@ enum Piece {
 pub struct Hint(Vec<Piece>);
 
 impl Hint {
-    pub fn parse(text: &str) -> Self {
-        let text = text.replace("BARRA SPAZIATRICE", "SPAZIO");
+    pub fn parse(text: &str, lang: Lang) -> Self {
+        let text = text
+            .replace("BARRA SPAZIATRICE", "SPAZIO")
+            .replace("SPACE BAR", "SPAZIO")
+            .replace("ARROW KEYS", "FRECCE");
         let mut pieces: Vec<Piece> = Vec::new();
         for word in text.split_whitespace() {
-            match key_labels(word) {
+            match key_labels(word, lang) {
                 Some(keys) => pieces.extend(keys.into_iter().map(Piece::Key)),
                 None if word == "FRECCE" => {}
                 None => match pieces.last_mut() {
@@ -255,10 +266,10 @@ impl Hint {
 }
 
 /// Etichette dei tasti di una parola dell'hint, `None` se è testo.
-fn key_labels(word: &str) -> Option<Vec<String>> {
+fn key_labels(word: &str, lang: Lang) -> Option<Vec<String>> {
     match word {
         "←" | "→" => return Some(vec![word.to_string()]),
-        "SPAZIO" => return Some(vec!["Spazio".to_string()]),
+        "SPAZIO" => return Some(vec![lang.pick("Spazio", "Space").to_string()]),
         _ => {}
     }
     let inner = word.strip_prefix('(')?.strip_suffix(')')?;
@@ -286,7 +297,7 @@ pub fn outcome_mark(painter: &Painter, center: Pos2, radius: f32, correct: bool)
 }
 
 /// Feedback «Corretto» / «Errato»: segno + parola grande, centrati in `area`.
-pub fn feedback(painter: &Painter, area: Rect, correct: bool) {
+pub fn feedback(painter: &Painter, area: Rect, correct: bool, lang: Lang) {
     let u = scale(area);
     let color = if correct { GREEN } else { stimulus::DANGER };
     let center = area.center();
@@ -299,7 +310,11 @@ pub fn feedback(painter: &Painter, area: Rect, correct: bool) {
     painter.text(
         center + Vec2::new(0.0, 48.0 * u),
         Align2::CENTER_CENTER,
-        if correct { "Corretto" } else { "Errato" },
+        if correct {
+            lang.pick("Corretto", "Correct")
+        } else {
+            lang.pick("Errato", "Incorrect")
+        },
         FontId::new(38.0 * u, theme::display_family()),
         color,
     );
@@ -316,14 +331,21 @@ pub fn fixation_cross(painter: &Painter, area: Rect) {
 }
 
 /// Conto alla rovescia: numero grande dentro un anello che si consuma; `remaining` in [0, 1].
-pub fn countdown(painter: &Painter, area: Rect, value: u8, remaining: f32, hint: &Hint) {
+pub fn countdown(
+    painter: &Painter,
+    area: Rect,
+    value: u8,
+    remaining: f32,
+    hint: &Hint,
+    lang: Lang,
+) {
     let u = scale(area);
     let c = area.center() - Vec2::new(0.0, 14.0 * u);
     let radius = 96.0 * u;
     painter.text(
         c - Vec2::new(0.0, radius + 34.0 * u),
         Align2::CENTER_CENTER,
-        "PREPARATI",
+        lang.pick("PREPARATI", "GET READY"),
         FontId::new(15.0 * u, FontFamily::Monospace),
         stimulus::MUTED,
     );
@@ -451,32 +473,39 @@ pub fn pause_panel(ui: &mut Ui, stage: &Stage) -> Option<PauseChoice> {
     stage.painter.text(
         Pos2::new(inner.center().x, inner.min.y + 20.0),
         Align2::CENTER_CENTER,
-        "IN PAUSA",
+        stage.lang.pick("IN PAUSA", "PAUSED"),
         FontId::new(38.0, theme::display_family()),
         stimulus::INK,
     );
     paint_wrapped(
         &stage.painter,
         inner,
-        "I dati raccolti finora sono al sicuro. Riprendi dal punto in cui eri oppure esci.",
+        stage.lang.pick(
+            "I dati raccolti finora sono al sicuro. Riprendi dal punto in cui eri oppure esci.",
+            "The data collected so far is safe. Resume where you left off, or exit.",
+        ),
     );
+    let lang = stage.lang;
     let button_height = 44.0;
     let mut choice = None;
     let rows = [
         (
-            "Riprendi il test",
+            lang.pick("Riprendi il test", "Resume test"),
             ButtonKind::Primary,
             Some("Esc"),
             PauseChoice::Resume,
         ),
         (
-            "Esporta i dati parziali ed esci",
+            lang.pick(
+                "Esporta i dati parziali ed esci",
+                "Exit and export partial data",
+            ),
             ButtonKind::Secondary,
             None,
             PauseChoice::ExportPartial,
         ),
         (
-            "Esci senza salvare",
+            lang.pick("Esci senza salvare", "Exit without saving"),
             ButtonKind::Danger,
             None,
             PauseChoice::Abort,
@@ -566,23 +595,41 @@ mod tests {
 
     #[test]
     fn should_turn_letters_in_parentheses_into_keycaps() {
-        let hint = Hint::parse("Rispondi alla PAROLA (R/V/B/G)");
+        let hint = Hint::parse("Rispondi alla PAROLA (R/V/B/G)", Lang::It);
         assert_eq!(keys(&hint), ["R", "V", "B", "G"]);
         assert_eq!(hint.0[0], Piece::Text("Rispondi alla PAROLA".into()));
     }
 
     #[test]
     fn should_render_spacebar_and_arrows_as_keycaps() {
-        let space = Hint::parse("BARRA SPAZIATRICE sul cerchio verde; non premere sul rosso");
+        let space = Hint::parse(
+            "BARRA SPAZIATRICE sul cerchio verde; non premere sul rosso",
+            Lang::It,
+        );
         assert_eq!(keys(&space), ["Spazio"]);
-        let arrows = Hint::parse("← figure UGUALI · → figure DIVERSE");
+        let arrows = Hint::parse("← figure UGUALI · → figure DIVERSE", Lang::It);
         assert_eq!(keys(&arrows), ["←", "→"]);
-        assert_eq!(Hint::parse("FRECCE ← → secondo").key_count(), 2);
+        assert_eq!(Hint::parse("FRECCE ← → secondo", Lang::It).key_count(), 2);
+    }
+
+    #[test]
+    fn should_render_english_hints_as_keycaps() {
+        let space = Hint::parse("SPACE BAR for the green circle", Lang::En);
+        assert_eq!(keys(&space), ["Space"]);
+        let arrows = Hint::parse("ARROW KEYS ← → according to the CENTER arrow", Lang::En);
+        assert_eq!(keys(&arrows), ["←", "→"]);
+        assert_eq!(
+            keys(&Hint::parse("Respond (R/G/B/Y)", Lang::En)),
+            ["R", "G", "B", "Y"]
+        );
     }
 
     #[test]
     fn should_not_treat_plain_parentheses_as_keys() {
-        assert_eq!(Hint::parse("solo ruotate (non speculari)").key_count(), 0);
+        assert_eq!(
+            Hint::parse("solo ruotate (non speculari)", Lang::It).key_count(),
+            0
+        );
     }
 
     #[test]

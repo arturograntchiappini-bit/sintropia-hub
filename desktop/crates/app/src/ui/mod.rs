@@ -20,6 +20,7 @@ impl SintropiaApp {
         egui::Frame::new()
             .inner_margin(egui::Margin::symmetric(24, 8))
             .show(ui, |ui| {
+                self.session_screen.lang = self.lang;
                 self.session_screen.ui(ui, &crate::runner::session_factory);
             });
     }

@@ -74,9 +74,16 @@ pub fn plan(params: &GoNoGoParams, run: &RunContext) -> RtPlan<GoNoGoStimulus> {
             practice_feedback_ms: PRACTICE_FEEDBACK_MS,
         },
         response_keys: vec![" ".into()],
+        key_aliases: None,
         expects_response: |t| t.condition == "go",
         evaluate: |t, key| evaluate_go(t, key, "go"),
-        status_hint: "BARRA SPAZIATRICE sul cerchio verde; non premere sul rosso".into(),
+        status_hint: run
+            .lang
+            .pick(
+                "BARRA SPAZIATRICE sul cerchio verde; non premere sul rosso",
+                "SPACE BAR for the green circle; do not press for the red one",
+            )
+            .into(),
         score: Box::new(score_go_nogo),
         draw,
     }
@@ -102,6 +109,7 @@ mod tests {
             seed: 5,
             practice: true,
             feedback_during_test: false,
+            lang: sintropia_content::i18n::Lang::It,
         }
     }
 

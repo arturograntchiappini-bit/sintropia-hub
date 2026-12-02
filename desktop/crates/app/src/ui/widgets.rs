@@ -6,8 +6,13 @@ use eframe::egui::{
     Sense, Stroke, TextFormat, Ui, Vec2,
 };
 
+use sintropia_content::i18n::Lang;
+
 use super::layout;
 use crate::theme::{self, space};
+
+/// Repository pubblico del progetto (footer e pulsante dell'header).
+pub const REPOSITORY_URL: &str = "https://github.com/arturograntchiappini-bit/sintropia-hub";
 
 /// Aspetto di un pulsante.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -235,12 +240,12 @@ pub fn empty_state(ui: &mut Ui, title: &str, body: &str, actions: impl FnOnce(&m
 }
 
 /// Piè di pagina: licenza, autore e collegamenti.
-pub fn footer(ui: &mut Ui) {
+pub fn footer(ui: &mut Ui, lang: Lang) {
     ui.add_space(space::XXL);
     ui.separator();
     ui.add_space(space::S);
     ui.horizontal_wrapped(|ui| {
-        ui.label(theme::eyebrow("Licenza MIT"));
+        ui.label(theme::eyebrow(lang.pick("Licenza MIT", "MIT License")));
         ui.label(theme::eyebrow("·"));
         ui.hyperlink_to(
             RichText::new("ARTURO GRANT CHIAPPINI")
@@ -255,8 +260,43 @@ pub fn footer(ui: &mut Ui) {
                 .monospace()
                 .size(theme::LABEL_SIZE)
                 .color(theme::ACCENT_GLOW),
-            "https://github.com/arturograntchiappini-bit/sintropia-hub",
+            REPOSITORY_URL,
         );
     });
     ui.add_space(space::XL);
+}
+
+/// Selettore di lingua a due pulsanti (IT / EN): quello corrente è evidenziato. Ritorna la lingua scelta, se cambiata.
+pub fn language_selector(ui: &mut Ui, current: Lang) -> Option<Lang> {
+    let mut chosen = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for lang in Lang::ALL {
+            let response = button(
+                ui,
+                ButtonKind::Tab(lang == current),
+                &lang.code().to_uppercase(),
+            )
+            .on_hover_text(lang.native_name());
+            if response.clicked() && lang != current {
+                chosen = Some(lang);
+            }
+        }
+    });
+    chosen
+}
+
+/// Pulsante «Vedi su GitHub» con la lucina verde (progetto attivo), come l'header del web.
+pub fn github_button(ui: &mut Ui, lang: Lang) -> Response {
+    let label = lang.pick("Vedi su GitHub", "View on GitHub");
+    let response = button(ui, ButtonKind::Secondary, label).on_hover_text(lang.pick(
+        "Apre il repository nel browser",
+        "Opens the repository in the browser",
+    ));
+    let dot = egui::pos2(response.rect.right() - 10.0, response.rect.center().y);
+    ui.painter().circle_filled(dot, 3.5, theme::LIVE);
+    if response.clicked() {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(REPOSITORY_URL));
+    }
+    response
 }

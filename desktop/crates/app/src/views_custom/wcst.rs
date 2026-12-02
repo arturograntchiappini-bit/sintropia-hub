@@ -7,6 +7,7 @@ use eframe::egui::{
     Sense, Shape, Stroke, StrokeKind,
 };
 use serde_json::{Map, Value};
+use sintropia_content::i18n::Lang;
 use sintropia_core::rng::mulberry32;
 use sintropia_core::{Phase, TestId, TestResult, TrialResult, ValidationFlag};
 use sintropia_engines::wcst::{
@@ -45,6 +46,7 @@ pub struct WcstRunner {
     /// Indice del riferimento scelto, per evidenziarne l'esito durante il feedback.
     last_chosen: Option<usize>,
     hint: Hint,
+    lang: Lang,
     pause: PauseTimer,
 }
 
@@ -95,6 +97,7 @@ impl WcstRunner {
         seed: u32,
         _practice: bool,
         _feedback: bool,
+        lang: Lang,
     ) -> Self {
         let now = Instant::now();
         Self {
@@ -112,7 +115,14 @@ impl WcstRunner {
             consecutive: 0,
             result: None,
             last_chosen: None,
-            hint: Hint::parse("Abbina per colore, forma o numero: scopri la regola dal feedback"),
+            hint: Hint::parse(
+                lang.pick(
+                    "Abbina per colore, forma o numero: scopri la regola dal feedback",
+                    "Match by color, shape or number: find the rule from the feedback",
+                ),
+                lang,
+            ),
+            lang,
             pause: PauseTimer::default(),
         }
     }
@@ -248,9 +258,9 @@ impl WcstRunner {
                     WRONG_COLOR
                 };
                 let word = if feedback.correct {
-                    "Corretto"
+                    self.lang.pick("Corretto", "Correct")
                 } else {
-                    "Errato"
+                    self.lang.pick("Errato", "Incorrect")
                 };
                 chrome::outcome_mark(p, pos2(x - 70.0, top + 14.0), 20.0, feedback.correct);
                 p.text(
@@ -265,14 +275,17 @@ impl WcstRunner {
                 p.text(
                     pos2(x, top + 8.0),
                     Align2::CENTER_CENTER,
-                    "ABBINA LA CARTA",
+                    self.lang.pick("ABBINA LA CARTA", "MATCH THE CARD"),
                     FontId::new(34.0, theme::display_family()),
                     theme::stimulus::INK,
                 );
                 p.text(
                     pos2(x, top + 40.0),
                     Align2::CENTER_CENTER,
-                    "Clicca la carta di riferimento a cui abbinare quella da smistare",
+                    self.lang.pick(
+                        "Clicca la carta di riferimento a cui abbinare quella da smistare",
+                        "Click the reference card that matches the card to be sorted",
+                    ),
                     FontId::proportional(15.0),
                     theme::stimulus::MUTED,
                 );
@@ -324,7 +337,7 @@ impl WcstRunner {
         stage.painter.text(
             pos2(stage.area.center().x, row_top + size.y + 22.0),
             Align2::CENTER_CENTER,
-            "CARTA DA SMISTARE",
+            self.lang.pick("CARTA DA SMISTARE", "CARD TO SORT"),
             FontId::monospace(12.5),
             theme::stimulus::MUTED,
         );
@@ -464,7 +477,7 @@ impl TestRunner for WcstRunner {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) -> RunnerStatus {
-        let stage = chrome::Stage::begin(ui);
+        let stage = chrome::Stage::begin(ui, self.lang);
         if let Some(status) = self.pause_step(ui, &stage) {
             return status;
         }
@@ -504,6 +517,7 @@ mod tests {
             3,
             false,
             false,
+            Lang::It,
         )
     }
 

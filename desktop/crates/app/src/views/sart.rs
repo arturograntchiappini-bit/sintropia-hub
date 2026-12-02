@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use eframe::egui::{FontFamily, FontId, Stroke};
+use sintropia_content::i18n::Lang;
 use sintropia_core::rng::mulberry32;
 use sintropia_core::TestId;
 use sintropia_engines::sart::{
@@ -101,12 +102,19 @@ pub fn plan(params: &SartParams, run: &RunContext) -> RtPlan<SartStimulus> {
             practice_feedback_ms: PRACTICE_FEEDBACK_MS,
         },
         response_keys: vec![" ".into()],
+        key_aliases: None,
         expects_response: |t| t.condition == "go",
         evaluate: |t, key| evaluate_go(t, key, "go"),
-        status_hint: format!(
-            "BARRA SPAZIATRICE a ogni cifra; non premere sul {}",
-            params.target_digit
-        ),
+        status_hint: match run.lang {
+            Lang::It => format!(
+                "BARRA SPAZIATRICE a ogni cifra; non premere sul {}",
+                params.target_digit
+            ),
+            Lang::En => format!(
+                "SPACE BAR for every digit; do not press for {}",
+                params.target_digit
+            ),
+        },
         score: Box::new(score_sart),
         draw,
     }
@@ -133,6 +141,7 @@ mod tests {
             seed: 3,
             practice: true,
             feedback_during_test: false,
+            lang: sintropia_content::i18n::Lang::It,
         };
         let params: SartParams =
             parse_params(&Settings::default().effective("sart")).expect("default validi");
