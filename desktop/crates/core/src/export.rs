@@ -388,7 +388,52 @@ pub fn html_engine_footer() -> String {
 
 /// Report HTML autonomo (nessuno script, stile in linea): si apre nel browser e si stampa o salva in PDF.
 pub fn to_html_report(result: &TestResult, title: &str, exported_at: &str) -> String {
-    let metrics: Vec<(String, String)> = result
+    to_html_report_localized(result, title, exported_at, &ReportText::ITALIAN)
+}
+
+/// Testi fissi del report HTML e resa delle metriche nella lingua della presentazione.
+/// Il report è per persone: segue la lingua. I dati (CSV, TSV, JSON) no.
+pub struct ReportText<'a> {
+    /// Codice della lingua per `<html lang>`.
+    pub lang: &'a str,
+    pub session: &'a str,
+    pub started: &'a str,
+    pub exported: &'a str,
+    pub test_trials: fn(usize) -> String,
+    pub metrics: &'a str,
+    pub params: &'a str,
+    pub trials_note: &'a str,
+    /// Etichetta e unità di una metrica come vanno mostrate (l'identità in italiano).
+    pub metric_label: fn(&str) -> String,
+    pub metric_unit: fn(&str) -> String,
+}
+
+fn italian_test_trials(n: usize) -> String {
+    format!("{n} trial di test")
+}
+
+fn unchanged(text: &str) -> String {
+    text.to_owned()
+}
+
+impl ReportText<'static> {
+    /// I testi originali, identici a quelli del web (verificati dalla fixture golden).
+    pub const ITALIAN: ReportText<'static> = ReportText {
+        lang: "it",
+        session: "Codice sessione",
+        started: "avviata il",
+        exported: "esportata il",
+        test_trials: italian_test_trials,
+        metrics: "Metriche",
+        params: "Parametri usati",
+        trials_note: "I trial singoli, con i flag di validazione, sono nel CSV o nel JSON della stessa sessione.",
+        metric_label: unchanged,
+        metric_unit: unchanged,
+    };
+}
+
+fn report_metric_rows(result: &TestResult, text: &ReportText) -> Vec<(String, String)> {
+    result
         .summary
         .iter()
         .map(|m| {
@@ -396,11 +441,20 @@ pub fn to_html_report(result: &TestResult, title: &str, exported_at: &str) -> St
                 .unit
                 .as_deref()
                 .filter(|u| !u.is_empty())
-                .map(|u| format!(" {u}"))
+                .map(|u| format!(" {}", (text.metric_unit)(u)))
                 .unwrap_or_default();
-            (m.label.clone(), format!("{}{unit}", m.value))
+            ((text.metric_label)(&m.label), format!("{}{unit}", m.value))
         })
-        .collect();
+        .collect()
+}
+
+/// Report HTML stampabile nella lingua di `text`.
+pub fn to_html_report_localized(
+    result: &TestResult,
+    title: &str,
+    exported_at: &str,
+    text: &ReportText,
+) -> String {
     let params: Vec<(String, String)> = result
         .params
         .iter()
@@ -413,19 +467,27 @@ pub fn to_html_report(result: &TestResult, title: &str, exported_at: &str) -> St
         .count();
     let (title_e, session_e) = (escape_html(title), escape_html(&result.session_id));
     format!(
-        "<!doctype html>\n<html lang=\"it\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n\
+        "<!doctype html>\n<html lang=\"{lang}\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n\
 <title>{title_e} \u{2014} {session_e}</title>\n\
 <style>body{{font:15px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#111}}h1{{font-size:1.6rem;margin:.2rem 0}}h2{{font-size:1rem;margin:2rem 0 .5rem;text-transform:uppercase;letter-spacing:.08em;color:#444}}table{{border-collapse:collapse;width:100%}}th,td{{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #ddd}}th{{font-weight:500;width:60%}}td{{font-variant-numeric:tabular-nums}}.meta{{color:#555;font-size:.85rem}}@media print{{body{{margin:0}}}}</style></head>\n\
 <body><p class=\"meta\">Sintropia \u{2014} Cognitive tests Hub</p><h1>{title_e}</h1>\n\
-<p class=\"meta\">Codice sessione {session_e} \u{b7} avviata il {started} \u{b7} esportata il {exported} \u{b7} {test_trials} trial di test</p>\n\
-<h2>Metriche</h2><table>{metric_rows}</table>\n\
-<h2>Parametri usati</h2><table>{param_rows}</table>\n\
-<p class=\"meta\">I trial singoli, con i flag di validazione, sono nel CSV o nel JSON della stessa sessione.</p>\n\
+<p class=\"meta\">{session_l} {session_e} \u{b7} {started_l} {started} \u{b7} {exported_l} {exported} \u{b7} {trials_l}</p>\n\
+<h2>{metrics_l}</h2><table>{metric_rows}</table>\n\
+<h2>{params_l}</h2><table>{param_rows}</table>\n\
+<p class=\"meta\">{note_l}</p>\n\
 {footer}</body></html>",
+        lang = text.lang,
+        session_l = text.session,
+        started_l = text.started,
+        exported_l = text.exported,
+        trials_l = (text.test_trials)(test_trials),
+        metrics_l = text.metrics,
+        params_l = text.params,
+        note_l = text.trials_note,
         footer = html_engine_footer(),
         started = escape_html(&result.started_at),
         exported = escape_html(exported_at),
-        metric_rows = html_rows(&metrics),
+        metric_rows = html_rows(&report_metric_rows(result, text)),
         param_rows = html_rows(&params),
     )
 }
