@@ -7,6 +7,8 @@
 **Dodici test cognitivi classici, con la loro base scientifica, nel browser e come app per Windows.**<br>
 Per studiare come l'ambiente fisico influisce sulla mente. Nessun account, nessun server: i dati grezzi restano tuoi.
 
+**Italiano** · [English](README.en.md)
+
 [![Licenza MIT](https://img.shields.io/badge/licenza-MIT-4a90d9?style=flat-square)](LICENSE)
 [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white)](tsconfig.json)
 [![Rust](https://img.shields.io/badge/Rust-motori%20e%20app%20desktop-b7410e?style=flat-square&logo=rust&logoColor=white)](desktop/README.md)
@@ -55,14 +57,15 @@ partecipante lo svolge a schermo intero, e alla fine i dati grezzi si scaricano 
 
 **Sviluppata per** il laboratorio CIRIAF COLAB/NEXTROOM.
 
-Tre idee guida:
+Quattro idee guida:
 
 - **Rigore scientifico visibile.** Ogni test ha un paper con paradigma originale, meccanismo cognitivo, origine di ogni
-  parametro, formule delle metriche e limiti. I paper si leggono **dentro la piattaforma** (web e desktop) e nel repository.
+  parametro, formule delle metriche e limiti. I paper si leggono **dentro la piattaforma** (web e desktop) e nel repository. Esistono in italiano e in inglese ([`docs/scientific/en/`](docs/scientific/en/)).
 - **Dati tuoi.** Niente account, niente database, niente tracciamento: esporti i dati e li porti dove vuoi.
 - **Un motore dei test, verificato.** La logica è separata dall'interfaccia. Il motore Rust è stato dimostrato
   equivalente al riferimento TypeScript con fixture golden, fuzz differenziale e test di proprietà
   ([vedi la dimostrazione](docs/scientific/migrazione-rust.md)).
+- **Italiano e inglese.** Interfaccia (web e desktop), istruzioni dei test, nomi delle metriche nei risultati, report HTML e paper sono disponibili in entrambe le lingue, con selettore della lingua; i dati esportati sono identici (vedi [Lingua e dati](#lingua-e-dati)).
 
 ## App per Windows
 
@@ -233,6 +236,19 @@ Dopo ogni test (e a fine sessione) i dati si scaricano in più formati, tutti co
 | **Report HTML** | pagina leggibile da aprire, stampare o salvare in PDF |
 
 Il file esatto dipende dal contesto (singolo test o sessione); l'elenco aggiornato è nella schermata dei risultati.
+
+### Lingua e dati
+
+L'interfaccia (web e desktop) è disponibile in **italiano e inglese**, con selettore nell'intestazione e in Impostazioni. Alla prima visita la lingua segue il browser: i browser in italiano ricevono l'italiano, tutti gli altri l'inglese.
+
+**I dati esportati sono identici nelle due lingue.** Nomi e valori delle colonne di CSV, TSV e JSON sono identificatori fissi, così le sessioni svolte in lingue diverse si possono unire e analizzare con gli stessi script:
+
+- **CSV dei trial**: `test`, `session_id`, `trial_index`, `fase`, `condizione`, `stimolo`, `risposta`, `corretto`, `rt_ms`, `flag_validazione`, `timestamp_onset`.
+- **CSV di riepilogo**: `test`, `session_id`, `metrica`, `valore`, `unita`.
+- Il **TSV degli eventi** ha intestazioni fisse in inglese, stile BIDS (`onset`, `duration`, `trial_type`, `response_time`, `response`, `correct`, `stimulus`, `phase`, `validation_flag`), in entrambe le lingue.
+- Le **etichette delle metriche restano in italiano** nei file di dati (sono identificatori stabili); i nomi inglesi sono in [`src/i18n/metric-labels.en.json`](src/i18n/metric-labels.en.json) e compaiono nei risultati a video e nel report HTML.
+- Ogni risultato registra la lingua di presentazione in **`params.language`**.
+- **Stroop.** I partecipanti anglofoni vedono RED/GREEN/BLUE/YELLOW e premono R/G/B/Y, ma stimoli e tasti sono registrati con i codici canonici italiani (`ROSSO`/`VERDE`/`BLU`/`GIALLO`; tasti `r`/`v`/`b`/`g`): Y è salvato come `g` e G come `v`. Le sessioni nelle due lingue sono quindi unibili. Vedi il [paper sullo Stroop](docs/scientific/stroop.md).
 
 ## Dati e privacy
 
