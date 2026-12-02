@@ -3,7 +3,8 @@
  * identificatori stabili negli export; qui si traducono solo a video e nel report HTML.
  * La stessa tabella JSON è incorporata dall'app desktop (crates/content).
  */
-import table from './metric-labels.en.json';
+// L'attributo serve a Node nativo, che esegue questo modulo per generare le fixture golden (desktop/tools/golden).
+import table from './metric-labels.en.json' with { type: 'json' };
 import type { Language } from './language';
 
 const LABELS: Readonly<Record<string, string>> = table.labels;
