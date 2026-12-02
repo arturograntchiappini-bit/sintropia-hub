@@ -1,4 +1,5 @@
 //! Flag da riga di comando per aprire direttamente una schermata o un test (screenshot e prove).
+use sintropia_content::i18n::Lang;
 use sintropia_core::TestId;
 
 /// Schermata richiesta con `--screen`.
@@ -24,6 +25,8 @@ pub struct CliArgs {
     pub no_practice: bool,
     pub size: Option<(f32, f32)>,
     pub demo_results: bool,
+    /// Lingua solo per questa esecuzione (non viene salvata nelle impostazioni).
+    pub lang: Option<Lang>,
 }
 
 fn parse_screen(value: &str) -> Result<ScreenArg, String> {
@@ -53,6 +56,13 @@ fn parse_size(value: &str) -> Result<(f32, f32), String> {
     parsed.ok_or_else(|| format!("dimensione non valida (atteso WxH): {value}"))
 }
 
+fn parse_lang(value: &str) -> Result<Lang, String> {
+    Lang::ALL
+        .into_iter()
+        .find(|l| l.code() == value)
+        .ok_or_else(|| format!("lingua non valida (atteso it o en): {value}"))
+}
+
 fn parse_test(value: &str) -> Result<TestId, String> {
     TestId::ALL
         .into_iter()
@@ -73,6 +83,7 @@ impl CliArgs {
                 "--screen" => cli.screen = Some(parse_screen(&value()?)?),
                 "--test" => cli.test = Some(parse_test(&value()?)?),
                 "--size" => cli.size = Some(parse_size(&value()?)?),
+                "--lang" => cli.lang = Some(parse_lang(&value()?)?),
                 "--no-practice" => cli.no_practice = true,
                 "--demo-results" => cli.demo_results = true,
                 other => return Err(format!("opzione sconosciuta: {other}")),
@@ -93,13 +104,14 @@ mod tests {
     #[test]
     fn should_parse_all_flags() {
         let cli = parse(
-            "--screen paper:sart --test visualSearch --no-practice --size 1280x800 --demo-results",
+            "--screen paper:sart --test visualSearch --no-practice --size 1280x800 --demo-results --lang en",
         )
         .unwrap();
         assert_eq!(cli.screen, Some(ScreenArg::Paper("sart".into())));
         assert_eq!(cli.test, Some(TestId::VisualSearch));
         assert!(cli.no_practice && cli.demo_results);
         assert_eq!(cli.size, Some((1280.0, 800.0)));
+        assert_eq!(cli.lang, Some(Lang::En));
     }
 
     #[test]
@@ -109,5 +121,6 @@ mod tests {
         assert!(parse("--screen nowhere").is_err());
         assert!(parse("--size 10x10").is_err());
         assert!(parse("--test nope").is_err());
+        assert!(parse("--lang fr").is_err());
     }
 }

@@ -124,9 +124,16 @@ pub fn plan(params: &FlankerParams, run: &RunContext) -> RtPlan<FlankerStimulus>
             practice_feedback_ms: PRACTICE_FEEDBACK_MS,
         },
         response_keys: vec![KEY_LEFT.into(), KEY_RIGHT.into()],
+        key_aliases: None,
         expects_response: |_| true,
         evaluate: evaluate_expected_key,
-        status_hint: "FRECCE ← → secondo la freccia CENTRALE; ignora quelle ai lati".into(),
+        status_hint: run
+            .lang
+            .pick(
+                "FRECCE ← → secondo la freccia CENTRALE; ignora quelle ai lati",
+                "ARROW KEYS ← → according to the CENTER arrow; ignore the ones at the sides",
+            )
+            .into(),
         score: Box::new(score_flanker),
         draw,
     }
@@ -153,6 +160,7 @@ mod tests {
             seed: 11,
             practice: true,
             feedback_during_test: false,
+            lang: sintropia_content::i18n::Lang::It,
         };
         let params: FlankerParams =
             parse_params(&Settings::default().effective("flanker")).expect("default validi");

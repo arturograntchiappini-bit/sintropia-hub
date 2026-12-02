@@ -16,6 +16,8 @@ pub const ACCENT_GLOW: Color32 = Color32::from_rgb(107, 181, 255);
 pub const LINE: Color32 = Color32::from_rgb(30, 39, 64);
 pub const MUTED: Color32 = Color32::from_rgb(136, 146, 164);
 pub const DANGER: Color32 = Color32::from_rgb(255, 107, 107);
+/// Verde «attivo» (`--c-live` del web, tema scuro).
+pub const LIVE: Color32 = Color32::from_rgb(63, 185, 80);
 
 /// Area stimoli (`theme-stimulus`): sfondo bianco, inchiostro scuro.
 pub mod stimulus {

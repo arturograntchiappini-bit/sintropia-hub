@@ -8,6 +8,7 @@ use eframe::egui::{
     Vec2,
 };
 use serde_json::{Map, Value};
+use sintropia_content::i18n::Lang;
 use sintropia_core::rng::mulberry32;
 use sintropia_core::{Phase, TestId, TestResult, TrialResult, ValidationFlag};
 use sintropia_engines::corsi::{
@@ -78,6 +79,7 @@ pub struct CorsiRunner {
     level: usize,
     result: Option<TestResult>,
     hint: Hint,
+    lang: Lang,
     pause: PauseTimer,
 }
 
@@ -102,6 +104,7 @@ impl CorsiRunner {
         seed: u32,
         practice: bool,
         _feedback: bool,
+        lang: Lang,
     ) -> Self {
         let mut rand: Box<dyn FnMut() -> f64> = Box::new(mulberry32(seed));
         let practice_queue = generate_balanced_sequences(
@@ -131,7 +134,14 @@ impl CorsiRunner {
             level_queue: VecDeque::new(),
             level_results: Vec::new(),
             result: None,
-            hint: Hint::parse("Clicca i blocchi nell’ordine in cui si sono illuminati"),
+            hint: Hint::parse(
+                lang.pick(
+                    "Clicca i blocchi nell’ordine in cui si sono illuminati",
+                    "Click the blocks in the order they lit up",
+                ),
+                lang,
+            ),
+            lang,
             pause: PauseTimer::default(),
         };
         if !practice {
@@ -289,14 +299,24 @@ impl CorsiRunner {
 
     /// Titolo e sottotitolo dell'intestazione per la fase corrente.
     fn header_text(&self) -> (&'static str, &'static str) {
+        let lang = self.lang;
         match &self.stage {
             Stage::Presenting { .. } => (
-                "Osserva la sequenza",
-                "Memorizza l’ordine in cui i blocchi si illuminano",
+                lang.pick("Osserva la sequenza", "Watch the sequence"),
+                lang.pick(
+                    "Memorizza l’ordine in cui i blocchi si illuminano",
+                    "Remember the order in which the blocks light up",
+                ),
             ),
-            Stage::Input { .. } => ("Tocca a te", "Clicca i blocchi nello stesso ordine"),
-            Stage::Feedback { correct: true, .. } => ("Corretto", ""),
-            Stage::Feedback { correct: false, .. } => ("Errato", ""),
+            Stage::Input { .. } => (
+                lang.pick("Tocca a te", "Your turn"),
+                lang.pick(
+                    "Clicca i blocchi nello stesso ordine",
+                    "Click the blocks in the same order",
+                ),
+            ),
+            Stage::Feedback { correct: true, .. } => (lang.pick("Corretto", "Correct"), ""),
+            Stage::Feedback { correct: false, .. } => (lang.pick("Errato", "Incorrect"), ""),
             Stage::Ready | Stage::Done => ("", ""),
         }
     }
@@ -363,7 +383,11 @@ impl CorsiRunner {
             FontId::new(46.0, theme::display_family()),
             INK,
         );
-        let text = "Memorizza l’ordine in cui i blocchi si illuminano, poi riproducilo cliccando.\nIniziamo con una breve pratica.";
+        let lang = self.lang;
+        let text = lang.pick(
+            "Memorizza l’ordine in cui i blocchi si illuminano, poi riproducilo cliccando.\nIniziamo con una breve pratica.",
+            "Remember the order in which the blocks light up, then reproduce it by clicking.\nWe will start with a short practice.",
+        );
         p.text(
             center - vec2(0.0, 40.0),
             Align2::CENTER_CENTER,
@@ -376,10 +400,22 @@ impl CorsiRunner {
             Rect::from_center_size(center + vec2(0.0, 50.0), vec2(size.x * 2.0 + 14.0, size.y));
         let start = Rect::from_min_size(row.min, size);
         let skip = Rect::from_min_size(row.min + vec2(size.x + 14.0, 0.0), size);
-        if chrome::button(ui, start, "Inizia la pratica", ButtonKind::Primary, None) {
+        if chrome::button(
+            ui,
+            start,
+            lang.pick("Inizia la pratica", "Start practice"),
+            ButtonKind::Primary,
+            None,
+        ) {
             self.next_practice(now);
         }
-        if chrome::button(ui, skip, "Salta pratica", ButtonKind::Secondary, None) {
+        if chrome::button(
+            ui,
+            skip,
+            lang.pick("Salta pratica", "Skip practice"),
+            ButtonKind::Secondary,
+            None,
+        ) {
             self.practice_queue.clear();
             self.start_test_level(now);
         }
@@ -519,7 +555,8 @@ impl CorsiRunner {
         } else {
             let total = self.params.trials_per_level as usize;
             let current = (total - self.level_queue.len().min(total)).max(1);
-            format!("{current} / {total} · lunghezza {length}")
+            let word = self.lang.pick("lunghezza", "length");
+            format!("{current} / {total} · {word} {length}")
         };
         (label, done / levels)
     }
@@ -585,7 +622,7 @@ impl TestRunner for CorsiRunner {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) -> RunnerStatus {
-        let stage = chrome::Stage::begin(ui);
+        let stage = chrome::Stage::begin(ui, self.lang);
         if let Some(status) = self.pause_step(ui, &stage) {
             return status;
         }
@@ -628,6 +665,7 @@ mod tests {
             7,
             practice,
             false,
+            Lang::It,
         )
     }
 

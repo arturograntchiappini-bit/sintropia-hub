@@ -83,9 +83,15 @@ pub fn plan(params: &Params, run: &RunContext) -> RtPlan<Stimulus> {
             practice_feedback_ms: PRACTICE_FEEDBACK_MS,
         },
         response_keys: vec![" ".into()],
+        key_aliases: None,
         expects_response: |_| true,
         evaluate: |_, key| key.is_some(),
-        status_hint: "BARRA SPAZIATRICE non appena compare il numero — il più veloce possibile"
+        status_hint: run
+            .lang
+            .pick(
+                "BARRA SPAZIATRICE non appena compare il numero — il più veloce possibile",
+                "SPACE BAR as soon as the number appears — as fast as you can",
+            )
             .into(),
         score: Box::new(score_pvt),
         draw,
@@ -113,6 +119,7 @@ mod tests {
             seed: 9,
             practice: true,
             feedback_during_test: false,
+            lang: sintropia_content::i18n::Lang::It,
         };
         let params: Params =
             parse_params(&Settings::default().effective("pvt")).expect("default validi");

@@ -59,7 +59,7 @@ pub fn plan(params: &Params, run: &RunContext) -> RtPlan<Stimulus> {
     };
     let practice = generate_nback(&practice_params, &mut mulberry32(run.seed.wrapping_add(1)));
     let test = generate_nback(params, &mut mulberry32(run.seed));
-    let hint = nback_instruction(params.n as f64)
+    let hint = nback_instruction(params.n as f64, run.lang)
         .key_hints
         .first()
         .cloned()
@@ -80,6 +80,7 @@ pub fn plan(params: &Params, run: &RunContext) -> RtPlan<Stimulus> {
             practice_feedback_ms: PRACTICE_FEEDBACK_MS,
         },
         response_keys: vec![" ".into()],
+        key_aliases: None,
         expects_response: |t| t.condition == "target",
         evaluate: |t, key| evaluate_go(t, key, "target"),
         status_hint: hint,
@@ -109,6 +110,7 @@ mod tests {
             seed: 21,
             practice: true,
             feedback_during_test: false,
+            lang: sintropia_content::i18n::Lang::It,
         };
         let params: Params =
             parse_params(&Settings::default().effective("nback")).expect("default validi");

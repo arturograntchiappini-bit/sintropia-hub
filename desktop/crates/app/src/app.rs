@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use eframe::egui;
+use sintropia_content::i18n::{tag_language, Lang};
 use sintropia_core::{TestId, TestResult};
 
 use crate::cli::{CliArgs, ScreenArg};
@@ -46,7 +47,8 @@ pub struct SintropiaApp {
     pub result_path_input: String,
     pub export_outcome: Option<Outcome>,
     pub load_error: Option<String>,
-    pub paper_cache: HashMap<usize, Vec<Block>>,
+    /// Paper già analizzati, per (indice, lingua).
+    pub paper_cache: HashMap<(usize, Lang), Vec<Block>>,
     pub paper_query: String,
     pub paper_jump: Option<usize>,
     pub session_screen: SessionScreen,
@@ -54,6 +56,8 @@ pub struct SintropiaApp {
     pub catalog_selected: usize,
     /// Guida delle scorciatoie (F1).
     pub show_help: bool,
+    /// Lingua dell'interfaccia: scelta nelle impostazioni, altrimenti quella del sistema.
+    pub lang: Lang,
 }
 
 /// Cornice dell'area stimoli a tutta finestra: fondo bianco, niente bordo.
@@ -66,7 +70,9 @@ fn fullscreen_frame() -> egui::Frame {
 impl SintropiaApp {
     pub fn new(cli: &CliArgs) -> Self {
         let settings_path = settings::default_path();
-        let (settings, settings_warning) = Settings::load_checked(&settings_path);
+        let system = Lang::from_locale(sys_locale::get_locale().as_deref());
+        let (settings, settings_warning) = Settings::load_checked(&settings_path, system);
+        let lang = settings.language_or(system);
         let mut app = Self {
             screen: Screen::Dashboard,
             settings,
@@ -86,13 +92,17 @@ impl SintropiaApp {
             session_screen: SessionScreen::new(),
             catalog_selected: 0,
             show_help: false,
+            lang,
         };
         app.apply_cli(cli);
         app
     }
 
-    /// Applica i flag `--screen`, `--demo-results` e `--test` (quest'ultimo ha la precedenza).
+    /// Applica i flag `--lang`, `--screen`, `--demo-results` e `--test` (quest'ultimo ha la precedenza).
     fn apply_cli(&mut self, cli: &CliArgs) {
+        if let Some(lang) = cli.lang {
+            self.lang = lang; // solo in memoria: set_language() salverebbe la scelta
+        }
         if cli.demo_results {
             self.result = Some(crate::demo::demo_result());
         }
@@ -120,6 +130,21 @@ impl SintropiaApp {
         }
     }
 
+    /// Cambia la lingua subito e la ricorda. Si salva solo la lingua, sopra il file su disco:
+    /// le modifiche ai parametri non ancora salvate restano in sospeso come prima.
+    pub fn set_language(&mut self, lang: Lang) {
+        self.lang = lang;
+        self.settings.set_language(lang);
+        if self.settings_warning.is_some() {
+            return; // file illeggibile: non lo si sovrascrive di nascosto, la scelta vale per questa sessione
+        }
+        let (mut on_disk, _) = Settings::load_checked(&self.settings_path, lang);
+        on_disk.set_language(lang);
+        if let Err(e) = on_disk.save_to(&self.settings_path, lang) {
+            self.settings_outcome = Some(Outcome::Failed(e));
+        }
+    }
+
     pub fn navigate(&mut self, screen: Screen) {
         self.status_message = None;
         self.screen = screen;
@@ -134,7 +159,15 @@ impl SintropiaApp {
         let started_at = sintropia_core::export::iso_now();
         let seed = crate::runtime::fresh_seed();
         let session_id = crate::runtime::session_id_for(&started_at, seed);
-        match runner::create_runner(test, params, session_id, started_at, seed, practice, false) {
+        let run = crate::views::RunContext {
+            session_id,
+            started_at,
+            seed,
+            practice,
+            feedback_during_test: false,
+            lang: self.lang,
+        };
+        match runner::create_runner(test, params, run) {
             Ok(created) => {
                 self.runner = Some(created);
                 self.navigate(Screen::Running(test));
@@ -144,9 +177,10 @@ impl SintropiaApp {
     }
 
     pub fn paper_blocks(&mut self, index: usize) -> &[Block] {
+        let lang = self.lang;
         self.paper_cache
-            .entry(index)
-            .or_insert_with(|| markdown::parse_blocks(crate::papers::PAPERS[index].source))
+            .entry((index, lang))
+            .or_insert_with(|| markdown::parse_blocks(crate::papers::PAPERS[index].source(lang)))
     }
 
     fn header(&mut self, ui: &mut egui::Ui) {
@@ -174,24 +208,35 @@ impl SintropiaApp {
                     ui.add_space(space::L);
                     self.nav_buttons(ui);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::button(ui, ButtonKind::Ghost, "? Guida")
-                            .on_hover_text("Scorciatoie da tastiera (F1)")
-                            .clicked()
-                        {
-                            self.show_help = !self.show_help;
-                        }
+                        self.header_tools(ui);
                     });
                 });
             });
     }
 
+    /// Parte destra dell'header (da destra a sinistra): guida, lingua, GitHub.
+    fn header_tools(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        if widgets::button(ui, ButtonKind::Ghost, lang.pick("? Guida", "? Help"))
+            .on_hover_text(lang.pick("Scorciatoie da tastiera (F1)", "Keyboard shortcuts (F1)"))
+            .clicked()
+        {
+            self.show_help = !self.show_help;
+        }
+        if let Some(chosen) = widgets::language_selector(ui, lang) {
+            self.set_language(chosen);
+        }
+        widgets::github_button(ui, lang);
+    }
+
     fn nav_buttons(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
         let items = [
             ("Dashboard", Screen::Dashboard),
-            ("Sessione", Screen::Session),
-            ("Fondamenti", Screen::Papers),
-            ("Risultati", Screen::Results),
-            ("Impostazioni", Screen::Settings),
+            (lang.pick("Sessione", "Session"), Screen::Session),
+            (lang.pick("Fondamenti", "Science"), Screen::Papers),
+            (lang.pick("Risultati", "Results"), Screen::Results),
+            (lang.pick("Impostazioni", "Settings"), Screen::Settings),
         ];
         for (label, target) in items {
             let active = self.screen == target
@@ -209,6 +254,7 @@ impl SintropiaApp {
         egui::CentralPanel::default()
             .frame(fullscreen_frame())
             .show(ui, |ui| {
+                self.session_screen.lang = self.lang;
                 self.session_screen.ui(ui, &runner::session_factory);
             });
     }
@@ -232,8 +278,9 @@ impl SintropiaApp {
                 self.runner = None;
                 self.navigate(Screen::Dashboard);
             }
-            RunnerStatus::Finished(result) => {
+            RunnerStatus::Finished(mut result) => {
                 self.runner = None;
+                tag_language(&mut result, self.lang);
                 self.result = Some(*result);
                 self.export_outcome = None;
                 self.navigate(Screen::Results);
@@ -282,7 +329,7 @@ impl eframe::App for SintropiaApp {
                 Screen::PaperReader(index) => self.papers(ui, Some(index)),
             });
         if self.show_help {
-            crate::ui::help_window(ui.ctx(), &mut self.show_help);
+            crate::ui::help_window(ui.ctx(), &mut self.show_help, self.lang);
         }
     }
 }

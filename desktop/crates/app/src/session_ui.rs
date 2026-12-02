@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use eframe::egui::{self, pos2, vec2, Align2, FontId, Rect, RichText, Sense, Stroke};
 use serde_json::{Map, Value};
+use sintropia_content::i18n::{metric_label, metric_unit, tag_language, Lang};
 use sintropia_core::export::{self, iso_from_epoch_ms, iso_now, CsvLocale};
 use sintropia_core::rng::mulberry32;
 use sintropia_core::session::{
@@ -87,15 +88,15 @@ fn number_value(v: f64) -> Value {
     }
 }
 
-pub fn test_title(id: TestId) -> String {
+pub fn test_title(id: TestId, lang: Lang) -> String {
     data::TEST_CATALOG
         .iter()
         .find(|m| m.id == id)
-        .map_or_else(|| id.as_str().to_string(), |m| m.title.to_string())
+        .map_or_else(|| id.as_str().to_string(), |m| m.title(lang).to_string())
 }
 
 /// Protocollo vuoto: una fase che copre i 30 minuti di default.
-pub fn empty_template(now_iso: &str, rand: &mut dyn FnMut() -> f64) -> SessionTemplate {
+pub fn empty_template(now_iso: &str, rand: &mut dyn FnMut() -> f64, lang: Lang) -> SessionTemplate {
     SessionTemplate {
         id: make_local_id("tpl", rand),
         name: String::new(),
@@ -103,7 +104,7 @@ pub fn empty_template(now_iso: &str, rand: &mut dyn FnMut() -> f64) -> SessionTe
         total_ms: DEFAULT_TOTAL_MS,
         phases: vec![SessionPhase {
             id: make_local_id("ph", rand),
-            name: "Fase 1".into(),
+            name: lang.pick("Fase 1", "Phase 1").into(),
             duration_ms: DEFAULT_TOTAL_MS,
             pins: Vec::new(),
         }],
@@ -111,7 +112,7 @@ pub fn empty_template(now_iso: &str, rand: &mut dyn FnMut() -> f64) -> SessionTe
 }
 
 /// Protocollo di esempio a tre fasi (solo per gli screenshot).
-fn demo_template(rand: &mut dyn FnMut() -> f64) -> SessionTemplate {
+fn demo_template(rand: &mut dyn FnMut() -> f64, lang: Lang) -> SessionTemplate {
     let mut pin = |minutes: f64, tests: &[TestId]| TimePin {
         id: make_local_id("pin", rand),
         offset_ms: minutes * MINUTE_MS,
@@ -123,7 +124,11 @@ fn demo_template(rand: &mut dyn FnMut() -> f64) -> SessionTemplate {
         pin(14.0, &[TestId::Nback, TestId::Corsi]),
         pin(25.0, &[TestId::Sart]),
     ];
-    let phases = ["Baseline", "Carico", "Recupero"]
+    let phases = lang
+        .pick(
+            ["Baseline", "Carico", "Recupero"],
+            ["Baseline", "Load", "Recovery"],
+        )
         .into_iter()
         .zip(pins)
         .map(|(name, pin)| SessionPhase {
@@ -135,7 +140,12 @@ fn demo_template(rand: &mut dyn FnMut() -> f64) -> SessionTemplate {
         .collect();
     SessionTemplate {
         id: "tpl_demo".into(),
-        name: "Protocollo affaticamento cognitivo".into(),
+        name: lang
+            .pick(
+                "Protocollo affaticamento cognitivo",
+                "Cognitive fatigue protocol",
+            )
+            .into(),
         created_at: iso_now(),
         total_ms: DEFAULT_TOTAL_MS,
         phases,
@@ -143,38 +153,85 @@ fn demo_template(rand: &mut dyn FnMut() -> f64) -> SessionTemplate {
 }
 
 /// Errore di validazione, o `None` se il protocollo è valido.
-pub fn validate_template(t: &SessionTemplate) -> Option<String> {
+pub fn validate_template(t: &SessionTemplate, lang: Lang) -> Option<String> {
     if t.name.trim().is_empty() {
-        return Some("Assegna un nome alla sessione.".into());
+        return Some(
+            lang.pick("Assegna un nome alla sessione.", "Give the session a name.")
+                .into(),
+        );
     }
     if t.total_ms <= 0.0 {
-        return Some("Imposta una durata totale maggiore di zero.".into());
+        return Some(
+            lang.pick(
+                "Imposta una durata totale maggiore di zero.",
+                "Set a total duration greater than zero.",
+            )
+            .into(),
+        );
     }
     if t.phases.is_empty() {
-        return Some("Aggiungi almeno una fase.".into());
+        return Some(
+            lang.pick("Aggiungi almeno una fase.", "Add at least one phase.")
+                .into(),
+        );
     }
     if let Some(p) = t.phases.iter().find(|p| p.duration_ms <= 0.0) {
-        return Some(format!(
-            "La fase \"{}\" deve avere una durata maggiore di zero.",
-            p.name
+        return Some(lang.pick(
+            format!(
+                "La fase \"{}\" deve avere una durata maggiore di zero.",
+                p.name
+            ),
+            format!(
+                "Phase \"{}\" must have a duration greater than zero.",
+                p.name
+            ),
         ));
     }
     if t.phases.iter().map(|p| p.duration_ms).sum::<f64>() > t.total_ms {
-        return Some("La somma delle durate delle fasi supera la durata totale.".into());
+        return Some(
+            lang.pick(
+                "La somma delle durate delle fasi supera la durata totale.",
+                "The phase durations add up to more than the total duration.",
+            )
+            .into(),
+        );
     }
     if t.phases.iter().all(|p| p.pins.is_empty()) {
-        return Some("Aggiungi almeno un pin \"t\".".into());
+        return Some(
+            lang.pick(
+                "Aggiungi almeno un pin \"t\".",
+                "Add at least one \"t\" pin.",
+            )
+            .into(),
+        );
     }
+    pin_error(t, lang)
+}
+
+/// Pin fuori dal proprio intervallo o con batteria vuota.
+fn pin_error(t: &SessionTemplate, lang: Lang) -> Option<String> {
     for span in phase_spans(t) {
         for pin in &span.phase.pins {
             if pin.offset_ms < span.start_ms || pin.offset_ms > span.end_ms {
-                return Some(format!(
-                    "Un pin della fase \"{}\" cade fuori dal suo intervallo temporale.",
-                    span.phase.name
+                return Some(lang.pick(
+                    format!(
+                        "Un pin della fase \"{}\" cade fuori dal suo intervallo temporale.",
+                        span.phase.name
+                    ),
+                    format!(
+                        "A pin in phase \"{}\" falls outside its time range.",
+                        span.phase.name
+                    ),
                 ));
             }
             if pin.battery.is_empty() {
-                return Some("Ogni pin deve avere almeno un test nella batteria.".into());
+                return Some(
+                    lang.pick(
+                        "Ogni pin deve avere almeno un test nella batteria.",
+                        "Every pin must have at least one test in its battery.",
+                    )
+                    .into(),
+                );
             }
         }
     }
@@ -186,23 +243,37 @@ pub fn import_template_json(
     text: &str,
     now_iso: &str,
     rand: &mut dyn FnMut() -> f64,
+    lang: Lang,
 ) -> Result<SessionTemplate, String> {
-    const INVALID: &str = "File di protocollo non valido: mancano \"name\" o \"phases\".";
-    let value: Value = serde_json::from_str(text).map_err(|e| format!("JSON non valido: {e}"))?;
-    let object = value.as_object().ok_or(INVALID)?;
-    let name = object.get("name").and_then(Value::as_str).ok_or(INVALID)?;
+    let invalid = lang.pick(
+        "File di protocollo non valido: mancano \"name\" o \"phases\".",
+        "Invalid protocol file: \"name\" or \"phases\" is missing.",
+    );
+    let value: Value = serde_json::from_str(text).map_err(|e| {
+        lang.pick(
+            format!("JSON non valido: {e}"),
+            format!("Invalid JSON: {e}"),
+        )
+    })?;
+    let object = value.as_object().ok_or(invalid)?;
+    let name = object.get("name").and_then(Value::as_str).ok_or(invalid)?;
     let mut raw_phases = object
         .get("phases")
         .and_then(Value::as_array)
-        .ok_or(INVALID)?
+        .ok_or(invalid)?
         .clone();
     for phase in raw_phases.iter_mut().filter_map(Value::as_object_mut) {
         if !phase.get("durationMs").is_some_and(Value::is_number) {
             phase.insert("durationMs".into(), Value::from(0));
         }
     }
-    let phases: Vec<SessionPhase> = serde_json::from_value(Value::Array(raw_phases))
-        .map_err(|e| format!("Fasi non valide: {e}"))?;
+    let phases: Vec<SessionPhase> =
+        serde_json::from_value(Value::Array(raw_phases)).map_err(|e| {
+            lang.pick(
+                format!("Fasi non valide: {e}"),
+                format!("Invalid phases: {e}"),
+            )
+        })?;
     let sum: f64 = phases.iter().map(|p| p.duration_ms).sum();
     Ok(SessionTemplate {
         id: object
@@ -305,17 +376,48 @@ pub fn record_result(
     }
 }
 
+/// Errore di creazione della cartella di destinazione.
+fn folder_error(dir: &Path, e: &std::io::Error, lang: Lang) -> String {
+    let word = lang.pick("cartella", "folder");
+    format!("{word} {}: {e}", dir.display())
+}
+
+fn error_msg(e: &str, lang: Lang) -> String {
+    format!("{}: {e}", lang.pick("Errore", "Error"))
+}
+
+fn saved_msg(path: &Path, lang: Lang) -> String {
+    format!("{}: {}", lang.pick("Salvato", "Saved"), path.display())
+}
+
+/// «N fasi · M pin t» / «N phases · M t pins» (singolare in inglese per 1).
+pub fn template_counts(phases: usize, pins: usize, lang: Lang) -> String {
+    match lang {
+        Lang::It => format!("{phases} fasi · {pins} pin t"),
+        Lang::En => format!(
+            "{phases} {} · {pins} t {}",
+            if phases == 1 { "phase" } else { "phases" },
+            if pins == 1 { "pin" } else { "pins" }
+        ),
+    }
+}
+
 // ───────────────────────── Persistenza ─────────────────────────
 
 /// Modelli e run in corso come JSON in `%APPDATA%\Sintropia`.
 #[derive(Debug, Clone)]
 pub struct SessionStore {
     dir: PathBuf,
+    /// Lingua dei messaggi di errore; la imposta la schermata a ogni frame.
+    lang: Lang,
 }
 
 impl SessionStore {
     pub fn new(dir: PathBuf) -> Self {
-        Self { dir }
+        Self {
+            dir,
+            lang: Lang::default(),
+        }
     }
 
     /// `%APPDATA%\Sintropia` (ripiega sulla cartella corrente se APPDATA manca).
@@ -335,18 +437,21 @@ impl SessionStore {
     }
 
     fn write<T: serde::Serialize + ?Sized>(&self, path: &Path, value: &T) -> Result<(), String> {
-        std::fs::create_dir_all(&self.dir)
-            .map_err(|e| format!("cartella {}: {e}", self.dir.display()))?;
+        std::fs::create_dir_all(&self.dir).map_err(|e| folder_error(&self.dir, &e, self.lang))?;
         let json = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
-        crate::fsutil::write_atomic(path, json.as_bytes())
+        crate::fsutil::write_atomic_in(path, json.as_bytes(), self.lang)
     }
 
     /// File assente o corrotto dà una lista vuota (mai un crash).
     pub fn load_templates(&self) -> Vec<SessionTemplate> {
-        crate::fsutil::read_text_capped(&self.templates_path(), crate::fsutil::MAX_RESULT_BYTES)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        crate::fsutil::read_text_capped_in(
+            &self.templates_path(),
+            crate::fsutil::MAX_RESULT_BYTES,
+            self.lang,
+        )
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
     }
 
     /// Inserisce o aggiorna un modello (per id).
@@ -369,9 +474,12 @@ impl SessionStore {
     }
 
     pub fn load_run(&self) -> Option<SessionRun> {
-        let text =
-            crate::fsutil::read_text_capped(&self.run_path(), crate::fsutil::MAX_RESULT_BYTES)
-                .ok()?;
+        let text = crate::fsutil::read_text_capped_in(
+            &self.run_path(),
+            crate::fsutil::MAX_RESULT_BYTES,
+            self.lang,
+        )
+        .ok()?;
         serde_json::from_str(&text).ok()
     }
 
@@ -461,6 +569,10 @@ pub struct SessionScreen {
     rand: Box<dyn FnMut() -> f64>,
     /// Mostra «Corretto/Errato» durante i test a tempo di reazione (Corsi e WCST lo mostrano sempre).
     pub feedback_during_test: bool,
+    /// Lingua dell'interfaccia, aggiornata dall'app a ogni frame.
+    pub lang: Lang,
+    /// Modalità demo (`SINTROPIA_SHOT`) ancora da costruire: serve la lingua, nota solo al primo frame.
+    pending_demo: Option<String>,
 }
 
 impl Default for SessionScreen {
@@ -481,8 +593,14 @@ impl SessionScreen {
     fn demo(mode: &str) -> Self {
         let dir = std::env::temp_dir().join("sintropia-demo-session");
         let mut screen = Self::with_store(SessionStore::new(dir));
-        let template = demo_template(&mut *screen.rand);
-        screen.view = if mode == "session-builder" {
+        screen.pending_demo = Some(mode.to_string());
+        screen
+    }
+
+    /// Costruisce la vista demo nella lingua corrente.
+    fn build_demo(&mut self, mode: &str) {
+        let template = demo_template(&mut *self.rand, self.lang);
+        self.view = if mode == "session-builder" {
             let mut builder = BuilderState::new(template);
             builder.selected_pin = builder.draft.phases[0].pins.first().map(|p| p.id.clone());
             View::Builder(Box::new(builder))
@@ -491,10 +609,9 @@ impl SessionScreen {
             View::Run(Box::new(ActiveRun::new(new_run(
                 &template,
                 now,
-                &mut *screen.rand,
+                &mut *self.rand,
             ))))
         };
-        screen
     }
 
     pub fn with_store(store: SessionStore) -> Self {
@@ -507,6 +624,8 @@ impl SessionScreen {
             confirm_delete: None,
             rand: Box::new(mulberry32(entropy_seed())),
             feedback_during_test: false,
+            lang: Lang::default(),
+            pending_demo: None,
         }
     }
 
@@ -517,6 +636,10 @@ impl SessionScreen {
 
     /// Disegna la schermata corrente della modalità Sessione.
     pub fn ui(&mut self, ui: &mut egui::Ui, make_runner: RunnerFactory) {
+        self.store.lang = self.lang;
+        if let Some(mode) = self.pending_demo.take() {
+            self.build_demo(&mode);
+        }
         let view = std::mem::replace(&mut self.view, View::Menu);
         self.view = match view {
             View::Menu => self.menu_ui(ui),
@@ -532,7 +655,7 @@ impl SessionScreen {
 
     fn report(&mut self, result: Result<(), String>) {
         if let Err(e) = result {
-            self.message = Some(format!("Errore: {e}"));
+            self.message = Some(error_msg(&e, self.lang));
         }
     }
 }
@@ -809,16 +932,23 @@ fn progress_timeline(ui: &mut egui::Ui, template: &SessionTemplate, elapsed_ms: 
 
 impl SessionScreen {
     fn menu_ui(&mut self, ui: &mut egui::Ui) -> View {
+        let lang = self.lang;
         let mut next = View::Menu;
         let mut action = None;
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
-                page_title(ui, "Modalità Sessione", "Sessione");
-                ui.label(muted(
-                "Un protocollo a tempo: fasi con pin t in cui somministrare una batteria di test. \
-                 Fuori dai pin il partecipante vede solo la fase e il conto alla rovescia.",
-            ));
+                page_title(
+                    ui,
+                    lang.pick("Modalità Sessione", "Session mode"),
+                    lang.pick("Sessione", "Session"),
+                );
+                ui.label(muted(lang.pick(
+                    "Un protocollo a tempo: fasi con pin t in cui somministrare una batteria di test. \
+                     Fuori dai pin il partecipante vede solo la fase e il conto alla rovescia.",
+                    "A timed protocol: phases with t pins at which a battery of tests is administered. \
+                     Between the t pins the participant sees only the phase and the countdown.",
+                )));
                 ui.add_space(8.0);
                 if let Some(message) = &self.message {
                     ui.label(RichText::new(message).monospace().color(theme::DANGER));
@@ -828,13 +958,19 @@ impl SessionScreen {
                 }
                 ui.add_space(14.0);
                 ui.horizontal(|ui| {
-                    ui.label(theme::eyebrow("Modelli salvati"));
-                    if ui.button("+ Nuova sessione").clicked() {
+                    ui.label(theme::eyebrow(lang.pick("Modelli salvati", "Saved templates")));
+                    if ui
+                        .button(lang.pick("+ Nuova sessione", "+ New session"))
+                        .clicked()
+                    {
                         next = self.new_builder();
                     }
                     ui.checkbox(
                         &mut self.feedback_during_test,
-                        "Feedback durante i test a tempo di reazione",
+                        lang.pick(
+                            "Feedback durante i test a tempo di reazione",
+                            "Feedback during reaction-time tests",
+                        ),
                     );
                 });
                 ui.add_space(6.0);
@@ -847,21 +983,27 @@ impl SessionScreen {
     }
 
     fn new_builder(&mut self) -> View {
-        let draft = empty_template(&iso_now(), &mut *self.rand);
+        let draft = empty_template(&iso_now(), &mut *self.rand, self.lang);
         View::Builder(Box::new(BuilderState::new(draft)))
     }
 
     fn resume_card(&mut self, ui: &mut egui::Ui) -> Option<View> {
         let run = self.run_in_progress.clone()?;
+        let lang = self.lang;
         let mut next = None;
         theme::card_frame()
             .fill(theme::ACCENT_SOFT)
             .stroke(Stroke::new(1.0, theme::ACCENT))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(theme::eyebrow("Sessione in corso"));
+                ui.label(theme::eyebrow(
+                    lang.pick("Sessione in corso", "Session in progress"),
+                ));
                 ui.label(format!("{} ({})", run.template.name, run.run_id));
-                if ui.button("Riprendi sessione").clicked() {
+                if ui
+                    .button(lang.pick("Riprendi sessione", "Resume session"))
+                    .clicked()
+                {
                     next = Some(View::Run(Box::new(ActiveRun::new(run))));
                 }
             });
@@ -869,11 +1011,20 @@ impl SessionScreen {
     }
 
     fn templates_list(&mut self, ui: &mut egui::Ui) -> Option<MenuAction> {
+        let lang = self.lang;
         if self.templates.is_empty() {
             theme::card_frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(theme::display_text("Nessun modello salvato", 22.0, theme::INK, 2.0));
-                ui.label(muted("Crea il tuo primo protocollo: scegli la durata, aggiungi le fasi e colloca i pin t con le batterie di test."));
+                ui.label(theme::display_text(
+                    lang.pick("Nessun modello salvato", "No saved templates"),
+                    22.0,
+                    theme::INK,
+                    2.0,
+                ));
+                ui.label(muted(lang.pick(
+                    "Crea il tuo primo protocollo: scegli la durata, aggiungi le fasi e colloca i pin t con le batterie di test.",
+                    "Create your first protocol: set the duration, add phases and place t pins with test batteries.",
+                )));
             });
             return None;
         }
@@ -882,23 +1033,23 @@ impl SessionScreen {
             theme::card_frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(theme::display_text(&template.name, 26.0, theme::INK, 2.0));
-                ui.label(theme::eyebrow(&format!(
-                    "{} fasi · {} pin t",
+                ui.label(theme::eyebrow(&template_counts(
                     template.phases.len(),
-                    flatten_pins(template).len()
+                    flatten_pins(template).len(),
+                    lang,
                 )));
                 ui.horizontal(|ui| {
-                    if ui.button("Avvia").clicked() {
+                    if ui.button(lang.pick("Avvia", "Start")).clicked() {
                         action = Some(MenuAction::Start(template.clone()));
                     }
-                    if ui.button("Modifica").clicked() {
+                    if ui.button(lang.pick("Modifica", "Edit")).clicked() {
                         action = Some(MenuAction::Edit(template.clone()));
                     }
                     let confirming = self.confirm_delete.as_deref() == Some(template.id.as_str());
                     let label = if confirming {
-                        "Conferma eliminazione"
+                        lang.pick("Conferma eliminazione", "Confirm deletion")
                     } else {
-                        "Elimina"
+                        lang.pick("Elimina", "Delete")
                     };
                     if ui.button(label).clicked() {
                         action = Some(if confirming {
@@ -949,7 +1100,7 @@ enum MenuAction {
 // ───────────────────────── Costruttore ─────────────────────────
 
 enum Op {
-    AddPhase,
+    AddPhase(Lang),
     RemovePhase(usize),
     MovePhase(usize, i32),
     Distribute,
@@ -973,11 +1124,14 @@ impl BuilderState {
 
     fn apply(&mut self, op: Op, rand: &mut dyn FnMut() -> f64) {
         match op {
-            Op::AddPhase => {
+            Op::AddPhase(lang) => {
                 let used: f64 = self.draft.phases.iter().map(|p| p.duration_ms).sum();
                 let phase = SessionPhase {
                     id: make_local_id("ph", rand),
-                    name: format!("Fase {}", self.draft.phases.len() + 1),
+                    name: lang.pick(
+                        format!("Fase {}", self.draft.phases.len() + 1),
+                        format!("Phase {}", self.draft.phases.len() + 1),
+                    ),
                     duration_ms: (self.draft.total_ms - used).max(0.0),
                     pins: Vec::new(),
                 };
@@ -1031,18 +1185,22 @@ impl BuilderState {
         }
     }
 
-    fn import_from_path(&mut self, rand: &mut dyn FnMut() -> f64) -> Result<(), String> {
+    fn import_from_path(
+        &mut self,
+        rand: &mut dyn FnMut() -> f64,
+        lang: Lang,
+    ) -> Result<(), String> {
         let path = self.path_input.trim();
         let text =
             crate::fsutil::read_text_capped(Path::new(path), crate::fsutil::MAX_CONFIG_BYTES)
-                .map_err(|e| format!("lettura {path}: {e}"))?;
-        self.draft = import_template_json(&text, &iso_now(), rand)?;
+                .map_err(|e| format!("{} {path}: {e}", lang.pick("lettura", "reading")))?;
+        self.draft = import_template_json(&text, &iso_now(), rand, lang)?;
         self.selected_pin = None;
         Ok(())
     }
 
-    fn export_to_dir(&self, dir: &Path) -> Result<PathBuf, String> {
-        std::fs::create_dir_all(dir).map_err(|e| format!("cartella {}: {e}", dir.display()))?;
+    fn export_to_dir(&self, dir: &Path, lang: Lang) -> Result<PathBuf, String> {
+        std::fs::create_dir_all(dir).map_err(|e| folder_error(dir, &e, lang))?;
         let name = if self.draft.name.trim().is_empty() {
             "senza-nome"
         } else {
@@ -1057,19 +1215,27 @@ impl BuilderState {
 
 impl SessionScreen {
     fn builder_ui(&mut self, ui: &mut egui::Ui, mut b: Box<BuilderState>) -> View {
+        let lang = self.lang;
         let mut ops: Vec<Op> = Vec::new();
         let mut finish: Option<bool> = None;
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
                 column(ui, 1040.0, |ui| {
-                    page_title(ui, "Modalità Sessione", "Costruttore sessione");
+                    page_title(
+                        ui,
+                        lang.pick("Modalità Sessione", "Session mode"),
+                        lang.pick("Costruttore sessione", "Session builder"),
+                    );
                     self.builder_toolbar(ui, &mut b);
                     ui.add_space(6.0);
-                    builder_header(ui, &mut b.draft);
+                    builder_header(ui, &mut b.draft, lang);
                     ui.add_space(14.0);
-                    ui.label(theme::eyebrow("Linea temporale"));
-                    ui.label(muted("Clicca un punto vuoto per aggiungere un pin t, trascina una bandierina per spostarla."));
+                    ui.label(theme::eyebrow(lang.pick("Linea temporale", "Timeline")));
+                    ui.label(muted(lang.pick(
+                        "Clicca un punto vuoto per aggiungere un pin t, trascina una bandierina per spostarla.",
+                        "Click an empty spot to add a t pin, drag a flag to move it.",
+                    )));
                     ui.add_space(4.0);
                     match timeline(ui, &b.draft, b.selected_pin.as_deref()) {
                         TimelineEvent::Select(id) => ops.push(Op::Select(Some(id))),
@@ -1079,18 +1245,23 @@ impl SessionScreen {
                     }
                     ui.add_space(14.0);
                     ui.horizontal(|ui| {
-                        ui.label(theme::eyebrow("Fasi e pin"));
-                        if secondary_button(ui, "Ripartisci le durate equamente").clicked() {
+                        ui.label(theme::eyebrow(lang.pick("Fasi e pin", "Phases and pins")));
+                        if secondary_button(
+                            ui,
+                            lang.pick("Ripartisci le durate equamente", "Distribute durations evenly"),
+                        )
+                        .clicked()
+                        {
                             ops.push(Op::Distribute);
                         }
                     });
                     ui.add_space(4.0);
-                    phases_ui(ui, &mut b, &mut ops);
-                    if secondary_button(ui, "+ Aggiungi fase").clicked() {
-                        ops.push(Op::AddPhase);
+                    phases_ui(ui, &mut b, &mut ops, lang);
+                    if secondary_button(ui, lang.pick("+ Aggiungi fase", "+ Add phase")).clicked() {
+                        ops.push(Op::AddPhase(lang));
                     }
                     ui.add_space(16.0);
-                    finish = builder_footer(ui, validate_template(&b.draft));
+                    finish = builder_footer(ui, validate_template(&b.draft, lang), lang);
                     ui.add_space(24.0);
                 });
             });
@@ -1110,22 +1281,28 @@ impl SessionScreen {
     }
 
     fn builder_toolbar(&mut self, ui: &mut egui::Ui, b: &mut BuilderState) {
+        let lang = self.lang;
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut b.path_input)
-                    .hint_text("Percorso di un protocollo .json da importare")
+                    .hint_text(lang.pick(
+                        "Percorso di un protocollo .json da importare",
+                        "Path of a protocol .json file to import",
+                    ))
                     .desired_width(360.0),
             );
-            if secondary_button(ui, "Importa JSON").clicked() {
-                b.message = Some(match b.import_from_path(&mut *self.rand) {
-                    Ok(()) => "Protocollo importato.".to_string(),
-                    Err(e) => format!("Errore: {e}"),
+            if secondary_button(ui, lang.pick("Importa JSON", "Import JSON")).clicked() {
+                b.message = Some(match b.import_from_path(&mut *self.rand, lang) {
+                    Ok(()) => lang
+                        .pick("Protocollo importato.", "Protocol imported.")
+                        .to_string(),
+                    Err(e) => error_msg(&e, lang),
                 });
             }
-            if secondary_button(ui, "Esporta JSON").clicked() {
-                b.message = Some(match b.export_to_dir(&storage::export_dir()) {
-                    Ok(path) => format!("Salvato: {}", path.display()),
-                    Err(e) => format!("Errore: {e}"),
+            if secondary_button(ui, lang.pick("Esporta JSON", "Export JSON")).clicked() {
+                b.message = Some(match b.export_to_dir(&storage::export_dir(), lang) {
+                    Ok(path) => saved_msg(&path, lang),
+                    Err(e) => error_msg(&e, lang),
                 });
             }
         });
@@ -1136,20 +1313,23 @@ impl SessionScreen {
 }
 
 /// Barra azioni in fondo: validazione con messaggio chiaro, Salva e Annulla.
-fn builder_footer(ui: &mut egui::Ui, error: Option<String>) -> Option<bool> {
+fn builder_footer(ui: &mut egui::Ui, error: Option<String>, lang: Lang) -> Option<bool> {
     let mut finish = None;
     match &error {
         Some(message) => banner(ui, message, theme::DANGER),
         None => banner(
             ui,
-            "Il protocollo è valido e pronto per essere salvato.",
+            lang.pick(
+                "Il protocollo è valido e pronto per essere salvato.",
+                "The protocol is valid and ready to be saved.",
+            ),
             theme::ACCENT_GLOW,
         ),
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         let save = egui::Button::new(
-            RichText::new("Salva modello")
+            RichText::new(lang.pick("Salva modello", "Save template"))
                 .size(15.0)
                 .strong()
                 .color(theme::PAPER),
@@ -1160,7 +1340,7 @@ fn builder_footer(ui: &mut egui::Ui, error: Option<String>) -> Option<bool> {
             finish = Some(true);
         }
         if ui
-            .add(egui::Button::new("Annulla").min_size(vec2(100.0, 36.0)))
+            .add(egui::Button::new(lang.pick("Annulla", "Cancel")).min_size(vec2(100.0, 36.0)))
             .clicked()
         {
             finish = Some(false);
@@ -1169,28 +1349,34 @@ fn builder_footer(ui: &mut egui::Ui, error: Option<String>) -> Option<bool> {
     finish
 }
 
-fn builder_header(ui: &mut egui::Ui, draft: &mut SessionTemplate) {
+fn builder_header(ui: &mut egui::Ui, draft: &mut SessionTemplate, lang: Lang) {
     theme::card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-                field_label(ui, "Nome della sessione");
+                field_label(ui, lang.pick("Nome della sessione", "Session name"));
                 ui.add(
                     egui::TextEdit::singleline(&mut draft.name)
-                        .hint_text("es. Protocollo affaticamento cognitivo")
+                        .hint_text(lang.pick(
+                            "es. Protocollo affaticamento cognitivo",
+                            "e.g. Cognitive fatigue protocol",
+                        ))
                         .desired_width(380.0),
                 );
             });
             ui.add_space(20.0);
             ui.vertical(|ui| {
-                field_label(ui, "Durata totale (m:ss)");
+                field_label(
+                    ui,
+                    lang.pick("Durata totale (m:ss)", "Total duration (m:ss)"),
+                );
                 duration_edit(ui, &mut draft.total_ms);
             });
             ui.add_space(20.0);
             ui.vertical(|ui| {
                 let allocated: f64 = draft.phases.iter().map(|p| p.duration_ms).sum();
                 let over = allocated > draft.total_ms;
-                field_label(ui, "Fasi allocate");
+                field_label(ui, lang.pick("Fasi allocate", "Allocated phases"));
                 ui.label(
                     RichText::new(format!(
                         "{} / {}",
@@ -1213,7 +1399,7 @@ fn builder_header(ui: &mut egui::Ui, draft: &mut SessionTemplate) {
     });
 }
 
-fn phases_ui(ui: &mut egui::Ui, b: &mut BuilderState, ops: &mut Vec<Op>) {
+fn phases_ui(ui: &mut egui::Ui, b: &mut BuilderState, ops: &mut Vec<Op>, lang: Lang) {
     let spans: Vec<(f64, f64)> = phase_spans(&b.draft)
         .iter()
         .map(|s| (s.start_ms, s.end_ms))
@@ -1228,7 +1414,7 @@ fn phases_ui(ui: &mut egui::Ui, b: &mut BuilderState, ops: &mut Vec<Op>) {
         let span = spans.get(pi).copied().unwrap_or((0.0, 0.0));
         theme::card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            phase_header(ui, pi, phase, span, ops);
+            phase_header(ui, pi, phase, span, ops, lang);
             ui.add_space(4.0);
             let mut order: Vec<usize> = (0..phase.pins.len()).collect();
             order.sort_by(|a, b| {
@@ -1237,9 +1423,10 @@ fn phases_ui(ui: &mut egui::Ui, b: &mut BuilderState, ops: &mut Vec<Op>) {
                     .total_cmp(&phase.pins[*b].offset_ms)
             });
             if order.is_empty() {
-                ui.label(muted(
+                ui.label(muted(lang.pick(
                     "Nessun pin: clicca sulla timeline oppure usa «+ pin t».",
-                ));
+                    "No pins: click the timeline or use \"+ t pin\".",
+                )));
             }
             for ti in order {
                 pin_row(
@@ -1249,10 +1436,16 @@ fn phases_ui(ui: &mut egui::Ui, b: &mut BuilderState, ops: &mut Vec<Op>) {
                     selected_pin,
                     expanded_item,
                     ops,
+                    lang,
                 );
             }
             ui.add_space(4.0);
-            if secondary_button(ui, "+ pin t in questa fase").clicked() {
+            if secondary_button(
+                ui,
+                lang.pick("+ pin t in questa fase", "+ \"t\" pin in this phase"),
+            )
+            .clicked()
+            {
                 ops.push(Op::AddPin(pi));
             }
         });
@@ -1266,6 +1459,7 @@ fn phase_header(
     phase: &mut SessionPhase,
     span: (f64, f64),
     ops: &mut Vec<Op>,
+    lang: Lang,
 ) {
     ui.horizontal(|ui| {
         ui.label(
@@ -1275,7 +1469,7 @@ fn phase_header(
                 .color(theme::ACCENT_GLOW),
         );
         ui.add(egui::TextEdit::singleline(&mut phase.name).desired_width(200.0));
-        ui.label(muted("durata"));
+        ui.label(muted(lang.pick("durata", "duration")));
         duration_edit(ui, &mut phase.duration_ms);
         ui.label(muted(&format!(
             "({}–{})",
@@ -1283,7 +1477,10 @@ fn phase_header(
             fmt_clock(span.1)
         )));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("Elimina fase").clicked() {
+            if ui
+                .small_button(lang.pick("Elimina fase", "Delete phase"))
+                .clicked()
+            {
                 ops.push(Op::RemovePhase(pi));
             }
             if ui.small_button("↓").clicked() {
@@ -1303,6 +1500,7 @@ fn pin_row(
     selected_pin: &Option<String>,
     expanded_item: &mut Option<(String, usize)>,
     ops: &mut Vec<Op>,
+    lang: Lang,
 ) {
     let open = selected_pin.as_deref() == Some(pin.id.as_str());
     egui::Frame::new()
@@ -1325,31 +1523,37 @@ fn pin_row(
                 {
                     ops.push(Op::Select(if open { None } else { Some(pin.id.clone()) }));
                 }
-                ui.label(muted("a"));
+                ui.label(muted(lang.pick("a", "at")));
                 let mut relative = pin.offset_ms - start;
                 if duration_edit(ui, &mut relative) {
                     pin.offset_ms = (start + relative).clamp(start, end);
                 }
-                ui.label(muted("dall’inizio della fase"));
+                ui.label(muted(lang.pick("dall’inizio della fase", "into the phase")));
                 if pin.battery.is_empty() {
-                    ui.label(RichText::new("batteria vuota").color(theme::DANGER));
+                    ui.label(
+                        RichText::new(lang.pick("batteria vuota", "empty battery"))
+                            .color(theme::DANGER),
+                    );
                 }
                 for item in &pin.battery {
                     ui.label(
-                        RichText::new(format!(" {} ", test_title(item.test_id)))
+                        RichText::new(format!(" {} ", test_title(item.test_id, lang)))
                             .small()
                             .background_color(theme::ELEVATED),
                     );
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Rimuovi pin").clicked() {
+                    if ui
+                        .small_button(lang.pick("Rimuovi pin", "Remove pin"))
+                        .clicked()
+                    {
                         ops.push(Op::RemovePin(pin.id.clone()));
                     }
                 });
             });
             if open {
                 ui.add_space(6.0);
-                battery_editor(ui, &mut pin.battery, &pin.id, expanded_item);
+                battery_editor(ui, &mut pin.battery, &pin.id, expanded_item, lang);
             }
         });
     ui.add_space(4.0);
@@ -1361,14 +1565,15 @@ fn battery_editor(
     battery: &mut Vec<BatteryItem>,
     pin_id: &str,
     expanded: &mut Option<(String, usize)>,
+    lang: Lang,
 ) {
     ui.horizontal(|ui| {
-        ui.label(theme::eyebrow("Batteria"));
+        ui.label(theme::eyebrow(lang.pick("Batteria", "Battery")));
         egui::ComboBox::from_id_salt(("add-test", pin_id))
-            .selected_text("+ Aggiungi test…")
+            .selected_text(lang.pick("+ Aggiungi test…", "+ Add test…"))
             .show_ui(ui, |ui| {
                 for meta in data::TEST_CATALOG.iter() {
-                    if ui.selectable_label(false, meta.title).clicked() {
+                    if ui.selectable_label(false, meta.title(lang)).clicked() {
                         battery.push(default_battery_item(meta.id));
                     }
                 }
@@ -1387,17 +1592,23 @@ fn battery_editor(
                     .monospace()
                     .color(theme::ACCENT_GLOW),
             );
-            ui.label(test_title(battery[i].test_id));
-            ui.checkbox(&mut battery[i].practice, "con pratica");
+            ui.label(test_title(battery[i].test_id, lang));
+            ui.checkbox(
+                &mut battery[i].practice,
+                lang.pick("con pratica", "Include practice"),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Rimuovi").clicked() {
+                if ui
+                    .small_button(lang.pick("Rimuovi", "Remove test"))
+                    .clicked()
+                {
                     remove = Some(i);
                 }
                 if ui
                     .small_button(if is_open {
-                        "Chiudi impostazioni"
+                        lang.pick("Chiudi impostazioni", "Close settings")
                     } else {
-                        "Impostazioni"
+                        lang.pick("Impostazioni", "Settings")
                     })
                     .clicked()
                 {
@@ -1416,7 +1627,7 @@ fn battery_editor(
             });
         });
         if is_open {
-            params_grid(ui, &mut battery[i], pin_id, i);
+            params_grid(ui, &mut battery[i], pin_id, i, lang);
         }
     }
     if let Some((a, b)) = swap {
@@ -1429,7 +1640,7 @@ fn battery_editor(
     }
 }
 
-fn params_grid(ui: &mut egui::Ui, item: &mut BatteryItem, pin_id: &str, index: usize) {
+fn params_grid(ui: &mut egui::Ui, item: &mut BatteryItem, pin_id: &str, index: usize, lang: Lang) {
     let Some(section) = data::PARAM_SECTIONS
         .iter()
         .find(|s| s.test_key == item.test_id.as_str())
@@ -1440,7 +1651,7 @@ fn params_grid(ui: &mut egui::Ui, item: &mut BatteryItem, pin_id: &str, index: u
         .num_columns(2)
         .show(ui, |ui| {
             for field in section.fields {
-                ui.label(field.label);
+                ui.label(field.label(lang));
                 let mut value = item
                     .params
                     .get(field.key)
@@ -1451,7 +1662,7 @@ fn params_grid(ui: &mut egui::Ui, item: &mut BatteryItem, pin_id: &str, index: u
                     .range(field.min..=field.max)
                     .speed(step)
                     .fixed_decimals(if step >= 1.0 { 0 } else { 2 });
-                if let Some(unit) = field.unit {
+                if let Some(unit) = field.unit(lang) {
                     drag = drag.suffix(format!(" {unit}"));
                 }
                 if ui.add(drag).changed() {
@@ -1511,7 +1722,7 @@ impl SessionScreen {
                 self.test_ui(ui, &mut r);
                 None
             }
-            RunMode::Done => results_ui(ui, &mut r),
+            RunMode::Done => results_ui(ui, &mut r, self.lang),
         };
         match exit {
             None => View::Run(r),
@@ -1546,8 +1757,8 @@ impl SessionScreen {
                 play_alert(ui.ctx());
             }
         }
-        wait_top_bar(ui, r, &state);
-        wait_center(ui, r, &state);
+        wait_top_bar(ui, r, &state, self.lang);
+        wait_center(ui, r, &state, self.lang);
         ui.ctx().request_repaint_after(Duration::from_millis(500));
         self.exit_dialog(ui, r)
     }
@@ -1556,21 +1767,35 @@ impl SessionScreen {
         if !r.exiting {
             return None;
         }
+        let lang = self.lang;
         let mut exit = None;
-        egui::Window::new("Uscire dalla sessione?")
+        egui::Window::new(lang.pick("Uscire dalla sessione?", "Leave the session?"))
             .collapsible(false)
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
             .show(ui.ctx(), |ui| {
-                ui.label(muted("Puoi riprendere più tardi (la sessione resta salvata), vedere i risultati parziali raccolti finora, oppure restare."));
-                if primary_button(ui, "Resta nella sessione", vec2(280.0, 34.0)).clicked() {
+                ui.label(muted(lang.pick(
+                    "Puoi riprendere più tardi (la sessione resta salvata), vedere i risultati parziali raccolti finora, oppure restare.",
+                    "You can resume later (the session stays saved), view the partial results collected so far, or stay.",
+                )));
+                let stay = lang.pick("Resta nella sessione", "Stay in the session");
+                if primary_button(ui, stay, vec2(280.0, 34.0)).clicked() {
                     r.exiting = false;
                 }
-                if ui.button("Vedi risultati parziali").clicked() {
+                if ui
+                    .button(lang.pick("Vedi risultati parziali", "View partial results"))
+                    .clicked()
+                {
                     r.exiting = false;
                     r.mode = RunMode::Done;
                 }
-                if ui.button("Esci (riprendibile dal menu)").clicked() {
+                if ui
+                    .button(lang.pick(
+                        "Esci (riprendibile dal menu)",
+                        "Exit (resumable from the menu)",
+                    ))
+                    .clicked()
+                {
                     exit = Some(Exit::Resumable);
                 }
             });
@@ -1588,30 +1813,32 @@ impl SessionScreen {
             return;
         };
         let total = r.active.as_ref().map_or(0, |a| a.pin.battery.len());
-        let hints = data::instructions_for(item.test_id, &numeric_params(&item.params)).key_hints;
+        let hints = data::instructions_for(item.test_id, &numeric_params(&item.params), self.lang)
+            .key_hints;
         let mut start = false;
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() * 0.12).max(10.0));
-            ui.label(theme::eyebrow(&format!(
-                "Test {} di {}",
-                r.battery_idx + 1,
-                total
+            let (n, lang) = (r.battery_idx + 1, self.lang);
+            ui.label(theme::eyebrow(&lang.pick(
+                format!("Test {n} di {total}"),
+                format!("Test {n} of {total}"),
             )));
             ui.label(theme::display_text(
-                &test_title(item.test_id),
+                &test_title(item.test_id, self.lang),
                 64.0,
                 theme::INK,
                 4.0,
             ));
             ui.add_space(16.0);
-            ui.label(muted("Tasti da usare"));
+            ui.label(muted(self.lang.pick("Tasti da usare", "Keys to use")));
             theme::card_frame().fill(theme::ACCENT_SOFT).show(ui, |ui| {
                 for hint in &hints {
                     ui.label(RichText::new(hint).monospace().size(15.0).color(theme::INK));
                 }
             });
             ui.add_space(22.0);
-            start = primary_button(ui, "Inizia il test", vec2(280.0, 56.0)).clicked();
+            let label = self.lang.pick("Inizia il test", "Start the test");
+            start = primary_button(ui, label, vec2(280.0, 56.0)).clicked();
             if let Some(notice) = &r.notice {
                 ui.add_space(8.0);
                 ui.label(RichText::new(notice).color(theme::DANGER));
@@ -1632,6 +1859,7 @@ impl SessionScreen {
             seed: entropy_seed(),
             practice: item.practice,
             feedback: self.feedback_during_test,
+            lang: self.lang,
         };
         match factory(&spec) {
             Some(runner) => {
@@ -1640,7 +1868,14 @@ impl SessionScreen {
                 r.mode = RunMode::Test;
             }
             None => {
-                r.notice = Some("Questo test non è ancora disponibile in questa versione.".into())
+                r.notice = Some(
+                    self.lang
+                        .pick(
+                            "Questo test non è ancora disponibile in questa versione.",
+                            "This test is not yet available in this version.",
+                        )
+                        .into(),
+                )
             }
         }
     }
@@ -1662,7 +1897,8 @@ impl SessionScreen {
         }
     }
 
-    fn finish_test(&mut self, r: &mut ActiveRun, result: TestResult) {
+    fn finish_test(&mut self, r: &mut ActiveRun, mut result: TestResult) {
+        tag_language(&mut result, self.lang);
         r.runner = None;
         let Some(ctx) = r.active.clone() else {
             r.mode = RunMode::Wait;
@@ -1685,24 +1921,24 @@ impl SessionScreen {
     }
 }
 
-fn wait_top_bar(ui: &mut egui::Ui, r: &mut ActiveRun, state: &SessionState) {
+fn wait_top_bar(ui: &mut egui::Ui, r: &mut ActiveRun, state: &SessionState, lang: Lang) {
     ui.horizontal(|ui| {
-        ui.label(theme::eyebrow("Fase"));
+        ui.label(theme::eyebrow(lang.pick("Fase", "Phase")));
         ui.label(RichText::new(&state.current_phase_name).size(18.0).strong());
         ui.add_space(20.0);
         ui.label(
-            RichText::new(format!(
-                "{} / {}   ·   batteria {} di {}",
-                fmt_countdown(r.elapsed_ms()),
-                fmt_countdown(session_total_ms(&r.run.template)),
+            RichText::new(battery_progress(
+                &fmt_countdown(r.elapsed_ms()),
+                &fmt_countdown(session_total_ms(&r.run.template)),
                 (state.position_index + 1).min(state.total),
-                state.total
+                state.total,
+                lang,
             ))
             .monospace()
             .color(theme::MUTED),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if secondary_button(ui, "Esci").clicked() {
+            if secondary_button(ui, lang.pick("Esci", "Exit")).clicked() {
                 r.exiting = true;
             }
         });
@@ -1711,14 +1947,27 @@ fn wait_top_bar(ui: &mut egui::Ui, r: &mut ActiveRun, state: &SessionState) {
     progress_timeline(ui, &r.run.template, r.elapsed_ms());
 }
 
-fn test_chips(ui: &mut egui::Ui, tests: &[TestId]) {
+/// «0:20 / 30:00 · batteria 1 di 3» (in inglese «battery 1 of 3»).
+fn battery_progress(
+    elapsed: &str,
+    total_time: &str,
+    pos: usize,
+    total: usize,
+    lang: Lang,
+) -> String {
+    let word = lang.pick("batteria", "battery");
+    let of = lang.pick("di", "of");
+    format!("{elapsed} / {total_time}   ·   {word} {pos} {of} {total}")
+}
+
+fn test_chips(ui: &mut egui::Ui, tests: &[TestId], lang: Lang) {
     ui.horizontal_wrapped(|ui| {
         for (i, test) in tests.iter().enumerate() {
             if i > 0 {
                 ui.label(RichText::new("›").color(theme::MUTED));
             }
             ui.label(
-                RichText::new(format!("  {}  ", test_title(*test)))
+                RichText::new(format!("  {}  ", test_title(*test, lang)))
                     .size(16.0)
                     .background_color(theme::ELEVATED),
             );
@@ -1726,16 +1975,22 @@ fn test_chips(ui: &mut egui::Ui, tests: &[TestId]) {
     });
 }
 
-fn wait_center(ui: &mut egui::Ui, r: &mut ActiveRun, state: &SessionState) {
+fn wait_center(ui: &mut egui::Ui, r: &mut ActiveRun, state: &SessionState, lang: Lang) {
     ui.vertical_centered(|ui| {
         ui.add_space((ui.available_height() * 0.10).max(10.0));
         if state.due {
-            ui.label(theme::display_text("È ora dei test", 110.0, theme::ACCENT_GLOW, 4.0));
+            ui.label(theme::display_text(
+                lang.pick("È ora dei test", "Time for the tests"),
+                110.0,
+                theme::ACCENT_GLOW,
+                4.0,
+            ));
             ui.add_space(8.0);
-            ui.label(muted("Batteria in arrivo"));
-            test_chips(ui, &state.upcoming_tests);
+            ui.label(muted(lang.pick("Batteria in arrivo", "Upcoming battery")));
+            test_chips(ui, &state.upcoming_tests, lang);
             ui.add_space(26.0);
-            if primary_button(ui, "Inizia la batteria", vec2(300.0, 60.0)).clicked() {
+            let start = lang.pick("Inizia la batteria", "Start the battery");
+            if primary_button(ui, start, vec2(300.0, 60.0)).clicked() {
                 if let Some(pin) = &state.next_pin {
                     r.active = Some(ActiveContext {
                         phase_id: state.current_phase_id.clone(),
@@ -1747,15 +2002,18 @@ fn wait_center(ui: &mut egui::Ui, r: &mut ActiveRun, state: &SessionState) {
                 }
             }
         } else {
-            ui.label(theme::eyebrow("Prossima batteria tra"));
+            ui.label(theme::eyebrow(lang.pick("Prossima batteria tra", "Next battery in")));
             ui.label(theme::display_text(&fmt_countdown(state.countdown_ms), 220.0, theme::INK, 6.0));
             ui.add_space(4.0);
-            ui.label(muted("In arrivo"));
-            test_chips(ui, &state.upcoming_tests);
+            ui.label(muted(lang.pick("In arrivo", "Coming up")));
+            test_chips(ui, &state.upcoming_tests, lang);
             ui.add_space(22.0);
             banner(
                 ui,
-                "Puoi allontanarti: un avviso sonoro e lampeggiante ti richiamerà quando è il momento dei test.",
+                lang.pick(
+                    "Puoi allontanarti: un avviso sonoro e lampeggiante ti richiamerà quando è il momento dei test.",
+                    "You can step away: a sound alert will call you back when it is time for the tests.",
+                ),
                 theme::ACCENT,
             );
         }
@@ -1778,6 +2036,7 @@ pub fn export_session(
     run: &SessionRun,
     kind: SessionExport,
     dir: &Path,
+    lang: Lang,
 ) -> Result<PathBuf, String> {
     let (name, content) = match kind {
         SessionExport::Json => (
@@ -1793,33 +2052,36 @@ pub fn export_session(
             to_session_summary_csv(run, CsvLocale::It),
         ),
     };
-    std::fs::create_dir_all(dir).map_err(|e| format!("cartella {}: {e}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(|e| folder_error(dir, &e, lang))?;
     let path = dir.join(name);
     crate::fsutil::write_atomic(&path, content.as_bytes())?;
     Ok(path)
 }
 
-fn first_metric(result: &TestResult) -> String {
+fn first_metric(result: &TestResult, lang: Lang) -> String {
     result.summary.first().map_or_else(
         || "—".to_string(),
         |m| {
             format!(
                 "{}: {}{}",
-                m.label,
+                metric_label(&m.label, lang),
                 m.value,
                 m.unit
                     .as_ref()
-                    .map_or_else(String::new, |u| format!(" {u}"))
+                    .map_or_else(String::new, |u| format!(" {}", metric_unit(u, lang)))
             )
         },
     )
 }
 
-fn results_ui(ui: &mut egui::Ui, r: &mut ActiveRun) -> Option<Exit> {
+fn results_ui(ui: &mut egui::Ui, r: &mut ActiveRun, lang: Lang) -> Option<Exit> {
     let eyebrow = if r.run.finished {
-        "Sessione completata"
+        lang.pick("Sessione completata", "Session completed")
     } else {
-        "Sessione interrotta — dati parziali"
+        lang.pick(
+            "Sessione interrotta — dati parziali",
+            "Session interrupted — partial data",
+        )
     };
     let mut exit = None;
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -1828,28 +2090,39 @@ fn results_ui(ui: &mut egui::Ui, r: &mut ActiveRun) -> Option<Exit> {
             theme::card_frame().fill(theme::ACCENT_SOFT).stroke(Stroke::new(1.0, theme::ACCENT)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    ui.label(theme::eyebrow("Codice sessione"));
+                    ui.label(theme::eyebrow(lang.pick("Codice sessione", "Session code")));
                     ui.label(RichText::new(&r.run.run_id).monospace().size(20.0).strong());
                     ui.add_space(24.0);
-                    ui.label(theme::eyebrow("Test completati"));
+                    ui.label(theme::eyebrow(lang.pick("Test completati", "Tests completed")));
                     ui.label(RichText::new(r.run.results.len().to_string()).monospace().size(20.0).strong());
                 });
             });
             ui.add_space(12.0);
-            results_table(ui, &r.run);
+            results_table(ui, &r.run, lang);
             ui.add_space(14.0);
-            ui.label(theme::eyebrow("Esporta"));
+            ui.label(theme::eyebrow(lang.pick("Esporta", "Export")));
             ui.horizontal_wrapped(|ui| {
                 for (label, kind) in [
-                    ("Salva JSON di sessione", SessionExport::Json),
-                    ("Salva CSV combinato", SessionExport::Csv),
-                    ("Salva riepilogo metriche", SessionExport::SummaryCsv),
+                    (
+                        lang.pick("Salva JSON di sessione", "Save session JSON"),
+                        SessionExport::Json,
+                    ),
+                    (
+                        lang.pick("Salva CSV combinato", "Save combined CSV"),
+                        SessionExport::Csv,
+                    ),
+                    (
+                        lang.pick("Salva riepilogo metriche", "Save metrics summary"),
+                        SessionExport::SummaryCsv,
+                    ),
                 ] {
                     if secondary_button(ui, label).clicked() {
-                        r.notice = Some(match export_session(&r.run, kind, &storage::export_dir()) {
-                            Ok(path) => format!("Salvato: {}", path.display()),
-                            Err(e) => format!("Errore: {e}"),
-                        });
+                        r.notice = Some(
+                            match export_session(&r.run, kind, &storage::export_dir(), lang) {
+                                Ok(path) => saved_msg(&path, lang),
+                                Err(e) => error_msg(&e, lang),
+                            },
+                        );
                     }
                 }
             });
@@ -1857,9 +2130,16 @@ fn results_ui(ui: &mut egui::Ui, r: &mut ActiveRun) -> Option<Exit> {
                 ui.label(RichText::new(notice).monospace().color(theme::ACCENT_GLOW));
             }
             ui.add_space(4.0);
-            ui.label(muted("Il CSV combina tutti i trial con colonne di contesto fase / t / test. Il riepilogo ha una riga per metrica. Il JSON contiene il protocollo e ogni risultato per esteso."));
+            ui.label(muted(lang.pick(
+                "Il CSV combina tutti i trial con colonne di contesto fase / t / test. Il riepilogo ha una riga per metrica. Il JSON contiene il protocollo e ogni risultato per esteso.",
+                "The CSV combines all trials of the session with phase / t / test context columns. The summary has one row per metric of each test. The JSON contains the protocol used and every result in full.",
+            )));
             ui.add_space(14.0);
-            if primary_button(ui, "Torna al menu", vec2(180.0, 38.0)).clicked() {
+            if primary_button(
+                ui,
+                lang.pick("Torna al menu", "Back to menu"),
+                vec2(180.0, 38.0),
+            ).clicked() {
                 exit = Some(Exit::Clear);
             }
             ui.add_space(24.0);
@@ -1868,11 +2148,13 @@ fn results_ui(ui: &mut egui::Ui, r: &mut ActiveRun) -> Option<Exit> {
     exit
 }
 
-fn results_table(ui: &mut egui::Ui, run: &SessionRun) {
+fn results_table(ui: &mut egui::Ui, run: &SessionRun, lang: Lang) {
     theme::card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
         if run.results.is_empty() {
-            ui.label(muted("Nessun test completato."));
+            ui.label(muted(
+                lang.pick("Nessun test completato.", "No tests completed."),
+            ));
             return;
         }
         egui::Grid::new("session-results")
@@ -1880,15 +2162,20 @@ fn results_table(ui: &mut egui::Ui, run: &SessionRun) {
             .num_columns(4)
             .spacing([28.0, 8.0])
             .show(ui, |ui| {
-                for h in ["Fase", "t", "Test", "Prima metrica"] {
+                for h in [
+                    lang.pick("Fase", "Phase"),
+                    "t",
+                    "Test",
+                    lang.pick("Prima metrica", "First metric"),
+                ] {
                     ui.label(theme::eyebrow(h));
                 }
                 ui.end_row();
                 for item in &run.results {
                     ui.label(&item.phase_name);
                     ui.label(RichText::new(fmt_clock(item.offset_ms)).monospace());
-                    ui.label(test_title(item.result.test_id));
-                    ui.label(first_metric(&item.result));
+                    ui.label(test_title(item.result.test_id, lang));
+                    ui.label(first_metric(&item.result, lang));
                     ui.end_row();
                 }
             });
@@ -1976,33 +2263,33 @@ mod tests {
     #[test]
     fn should_validate_templates_with_the_web_app_messages() {
         let mut t = template();
-        assert_eq!(validate_template(&t), None);
+        assert_eq!(validate_template(&t, Lang::It), None);
         t.name = "  ".into();
         assert_eq!(
-            validate_template(&t).as_deref(),
+            validate_template(&t, Lang::It).as_deref(),
             Some("Assegna un nome alla sessione.")
         );
         let mut t = template();
         t.phases[1].duration_ms = 20.0 * MIN;
         assert_eq!(
-            validate_template(&t).as_deref(),
+            validate_template(&t, Lang::It).as_deref(),
             Some("La somma delle durate delle fasi supera la durata totale.")
         );
         let mut t = template();
         t.phases[0].pins[0].offset_ms = 11.0 * MIN;
-        assert!(validate_template(&t)
+        assert!(validate_template(&t, Lang::It)
             .unwrap()
             .contains("fuori dal suo intervallo"));
         let mut t = template();
         t.phases[1].pins[0].battery.clear();
         assert_eq!(
-            validate_template(&t).as_deref(),
+            validate_template(&t, Lang::It).as_deref(),
             Some("Ogni pin deve avere almeno un test nella batteria.")
         );
         let mut t = template();
         t.phases.iter_mut().for_each(|p| p.pins.clear());
         assert_eq!(
-            validate_template(&t).as_deref(),
+            validate_template(&t, Lang::It).as_deref(),
             Some("Aggiungi almeno un pin \"t\".")
         );
     }
@@ -2010,17 +2297,18 @@ mod tests {
     #[test]
     fn should_import_a_template_filling_missing_fields_and_reject_garbage() {
         let json = r#"{"name":"X","phases":[{"id":"p","name":"F","pins":[]}]}"#;
-        let t = import_template_json(json, "2026-01-01T00:00:00.000Z", &mut || 0.5).unwrap();
+        let t =
+            import_template_json(json, "2026-01-01T00:00:00.000Z", &mut || 0.5, Lang::It).unwrap();
         assert_eq!(
             (t.name.as_str(), t.total_ms, t.phases[0].duration_ms),
             ("X", 0.0, 0.0)
         );
         assert!(t.id.starts_with("imp_"));
-        assert!(import_template_json("{}", "", &mut || 0.0).is_err());
-        assert!(import_template_json("non json", "", &mut || 0.0).is_err());
+        assert!(import_template_json("{}", "", &mut || 0.0, Lang::It).is_err());
+        assert!(import_template_json("non json", "", &mut || 0.0, Lang::It).is_err());
         let exported = serde_json::to_string(&template()).unwrap();
         assert_eq!(
-            import_template_json(&exported, "", &mut || 0.0).unwrap(),
+            import_template_json(&exported, "", &mut || 0.0, Lang::It).unwrap(),
             template()
         );
     }
@@ -2115,7 +2403,7 @@ mod tests {
             SessionExport::Csv,
             SessionExport::SummaryCsv,
         ] {
-            let path = export_session(&run, kind, &dir).unwrap();
+            let path = export_session(&run, kind, &dir, Lang::It).unwrap();
             assert!(std::fs::metadata(&path).unwrap().len() > 0, "{kind:?}");
             let name = path.file_name().unwrap().to_string_lossy().into_owned();
             assert_eq!(
@@ -2127,10 +2415,40 @@ mod tests {
     }
 
     #[test]
+    fn should_localize_validation_counts_and_defaults() {
+        let mut t = template();
+        t.name.clear();
+        assert_eq!(
+            validate_template(&t, Lang::En).as_deref(),
+            Some("Give the session a name.")
+        );
+        assert_eq!(template_counts(1, 2, Lang::En), "1 phase · 2 t pins");
+        assert_eq!(template_counts(2, 1, Lang::It), "2 fasi · 1 pin t");
+        assert_eq!(
+            empty_template("", &mut || 0.0, Lang::En).phases[0].name,
+            "Phase 1"
+        );
+        assert_eq!(
+            empty_template("", &mut || 0.0, Lang::It).phases[0].name,
+            "Fase 1"
+        );
+        assert!(import_template_json("{}", "", &mut || 0.0, Lang::En)
+            .unwrap_err()
+            .starts_with("Invalid protocol file"));
+        assert_eq!(
+            battery_progress("00:20", "30:00", 1, 3, Lang::En),
+            "00:20 / 30:00   ·   battery 1 of 3"
+        );
+        let r = result(TestId::Pvt);
+        assert_eq!(first_metric(&r, Lang::It), "RT medio: 300 ms");
+        assert_eq!(first_metric(&r, Lang::En), "Mean RT: 300 ms");
+    }
+
+    #[test]
     fn should_edit_the_draft_like_the_builder_does() {
         let mut rand = mulberry32(1);
         let mut b = BuilderState::new(template());
-        b.apply(Op::AddPhase, &mut rand);
+        b.apply(Op::AddPhase(Lang::It), &mut rand);
         assert_eq!(b.draft.phases[2].duration_ms, 0.0);
         b.apply(Op::AddPinAt(12.0 * MIN), &mut rand);
         assert_eq!(b.draft.phases[1].pins.len(), 2);

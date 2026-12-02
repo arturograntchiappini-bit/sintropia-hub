@@ -3,10 +3,12 @@
 //! Due livelli: [`RtMachine`] è la macchina a stati pratica → conto alla rovescia → test (+ pausa),
 //! senza GUI e testabile con `FakeEnv`; [`RtRunner`] la collega a egui (input, disegno, repaint).
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use eframe::egui::{self, Pos2, Rect, Vec2};
 use serde_json::{Map, Value};
+use sintropia_content::i18n::Lang;
 use sintropia_core::sequencer::{
     create_sequencer, Cancel, Clock, Feedback, Scheduler, Sequencer, SequencerConfig,
     SequencerPhase, SequencerState, TrialSpec,
@@ -33,6 +35,7 @@ pub struct RunContext {
     pub seed: u32,
     pub practice: bool,
     pub feedback_during_test: bool,
+    pub lang: Lang,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -58,6 +61,8 @@ pub struct StimulusCtx<'a> {
     pub show: bool,
     /// Ms dall'inizio della presentazione dello stimolo (contatore del PVT).
     pub elapsed_ms: f64,
+    /// Lingua dell'interfaccia (solo le parole mostrate cambiano, p. es. lo Stroop).
+    pub lang: Lang,
 }
 
 impl StimulusCtx<'_> {
@@ -81,12 +86,32 @@ pub struct RtPlan<S> {
     pub test: Vec<RtTrial<S>>,
     pub timing: RtTiming,
     pub response_keys: Vec<String>,
+    /// Tasto fisico → tasto canonico, quando la disposizione dipende dalla lingua (Stroop in inglese).
+    /// Con la mappa valgono solo i tasti in essa contenuti (come `keyAliases` del TS).
+    pub key_aliases: Option<BTreeMap<String, String>>,
     pub expects_response: fn(&TrialSpec) -> bool,
     pub evaluate: fn(&TrialSpec, Option<&str>) -> bool,
     pub status_hint: String,
     #[allow(clippy::type_complexity)]
     pub score: Box<dyn Fn(&[TrialResult]) -> Vec<SummaryMetric>>,
     pub draw: fn(&StimulusCtx, &S),
+}
+
+/// Tasto registrato nei dati per il tasto fisico premuto, `None` se non è una risposta del test
+/// (porta `canonicalResponseKey` di `src/ui/runtime/keys.ts`).
+pub fn canonical_response_key(
+    pressed: &str,
+    response_keys: &[String],
+    aliases: Option<&BTreeMap<String, String>>,
+) -> Option<String> {
+    let key = match aliases {
+        Some(map) => map.get(pressed)?.as_str(),
+        None => pressed,
+    };
+    response_keys
+        .iter()
+        .any(|k| k == key)
+        .then(|| key.to_string())
 }
 
 /// Il tasto corretto è nel `data` dello spec (stringa): vale per Stroop, Flanker, Visual Search, Mental Rotation.
@@ -328,8 +353,11 @@ impl<S> RtMachine<S> {
     /// Un tasto di risposta al `timestamp` (stessa scala del clock). Ignorato fuori da pratica/test.
     pub fn handle_key(&self, key: &str, timestamp: f64) {
         if matches!(self.stage, Stage::Practice | Stage::Test) {
-            if let Some(seq) = &self.seq {
-                seq.handle_key(key, timestamp);
+            let plan = &self.plan;
+            let canonical =
+                canonical_response_key(key, &plan.response_keys, plan.key_aliases.as_ref());
+            if let (Some(seq), Some(key)) = (&self.seq, canonical) {
+                seq.handle_key(&key, timestamp);
             }
         }
     }
@@ -399,11 +427,17 @@ enum UiAction {
     Abort,
 }
 
+/// Tasto fisico → nome del tasto di risposta. Oltre a `key_name` riconosce la Y, risposta dello Stroop in inglese.
+fn physical_key_name(key: egui::Key) -> Option<&'static str> {
+    key_name(key).or((key == egui::Key::Y).then_some("y"))
+}
+
 /// Runner egui di un test a tempo di reazione.
 pub struct RtRunner<S> {
     machine: RtMachine<S>,
     env: Rc<EguiEnv>,
     hint: Hint,
+    lang: Lang,
     pending: Option<UiAction>,
     was_focused: bool,
     last_frame: u64,
@@ -414,9 +448,9 @@ pub struct RtRunner<S> {
 }
 
 impl<S: 'static> RtRunner<S> {
-    pub fn new(plan: RtPlan<S>, practice: bool, feedback_during_test: bool) -> Self {
+    pub fn new(plan: RtPlan<S>, practice: bool, feedback_during_test: bool, lang: Lang) -> Self {
         let env = EguiEnv::new();
-        let hint = Hint::parse(&plan.status_hint);
+        let hint = Hint::parse(&plan.status_hint, lang);
         let machine = RtMachine::new(
             plan,
             env.clone(),
@@ -428,6 +462,7 @@ impl<S: 'static> RtRunner<S> {
             machine,
             env,
             hint,
+            lang,
             pending: None,
             was_focused: true,
             last_frame: u64::MAX,
@@ -486,7 +521,7 @@ impl<S: 'static> RtRunner<S> {
                 } else {
                     self.machine.pause();
                 }
-            } else if let Some(name) = key_name(key) {
+            } else if let Some(name) = physical_key_name(key) {
                 self.machine.handle_key(name, timestamp);
             }
         }
@@ -505,7 +540,7 @@ impl<S: 'static> RtRunner<S> {
     }
 
     fn draw(&mut self, ui: &mut egui::Ui) {
-        let stage = chrome::Stage::begin(ui);
+        let stage = chrome::Stage::begin(ui, self.lang);
         match self.machine.stage() {
             Stage::Paused => self.draw_pause(ui, &stage),
             Stage::Countdown => self.draw_countdown(&stage),
@@ -524,7 +559,8 @@ impl<S: 'static> RtRunner<S> {
         let remaining = 1.0 - ((frame - since) / COUNTDOWN_STEP_MS) as f32;
         let total = self.machine.plan().test.len();
         stage.status_bar(&self.hint, false, 0, total);
-        chrome::countdown(&stage.painter, stage.area, value, remaining, &self.hint);
+        let (painter, area) = (&stage.painter, stage.area);
+        chrome::countdown(painter, area, value, remaining, &self.hint, self.lang);
     }
 
     fn draw_pause(&mut self, ui: &mut egui::Ui, stage: &chrome::Stage) {
@@ -546,7 +582,8 @@ impl<S: 'static> RtRunner<S> {
                 Pos2::new(stage.rect.max.x - 16.0 - 160.0, stage.rect.min.y + 12.0),
                 Vec2::new(160.0, 36.0),
             );
-            if chrome::button(ui, rect, "Salta pratica", ButtonKind::Secondary, None) {
+            let label = self.lang.pick("Salta pratica", "Skip practice");
+            if chrome::button(ui, rect, label, ButtonKind::Secondary, None) {
                 self.pending = Some(UiAction::SkipPractice);
             }
         }
@@ -558,7 +595,8 @@ impl<S: 'static> RtRunner<S> {
         };
         let elapsed_ms = self.track_stimulus_time(&state);
         if state.phase == SequencerPhase::Feedback {
-            chrome::feedback(painter, area, state.feedback == Some(Feedback::Correct));
+            let correct = state.feedback == Some(Feedback::Correct);
+            chrome::feedback(painter, area, correct, self.lang);
         } else if state.phase == SequencerPhase::Fixation {
             chrome::fixation_cross(painter, area);
         } else if let Some(current) = self.machine.current_stimulus() {
@@ -567,6 +605,7 @@ impl<S: 'static> RtRunner<S> {
                 area,
                 show: state.show_stimulus,
                 elapsed_ms,
+                lang: self.lang,
             };
             (self.machine.plan().draw)(&ctx, current);
         }
@@ -644,6 +683,7 @@ mod tests {
                 practice_feedback_ms: 50.0,
             },
             response_keys: vec![" ".into()],
+            key_aliases: None,
             expects_response: |_| true,
             evaluate: evaluate_expected_key,
             status_hint: String::new(),
@@ -764,6 +804,18 @@ mod tests {
         advance(&env, &mut m, 30.0);
         m.interrupt();
         assert_eq!(m.build_result().trials[0].flag, ValidationFlag::Interrupted);
+    }
+
+    #[test]
+    fn should_canonicalize_pressed_keys_through_the_aliases() {
+        let keys: Vec<String> = ["r", "v"].map(String::from).to_vec();
+        let aliases: BTreeMap<String, String> =
+            [("g".to_string(), "v".to_string())].into_iter().collect();
+        let canon = |k, a| canonical_response_key(k, &keys, a);
+        assert_eq!(canon("g", Some(&aliases)).as_deref(), Some("v"));
+        assert_eq!(canon("v", Some(&aliases)), None);
+        assert_eq!(canon("v", None).as_deref(), Some("v"));
+        assert_eq!(canon("x", None), None);
     }
 
     #[test]

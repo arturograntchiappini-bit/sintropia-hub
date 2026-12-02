@@ -107,9 +107,16 @@ pub fn plan(params: &VisualSearchParams, run: &RunContext) -> RtPlan<VisualSearc
             practice_feedback_ms: PRACTICE_FEEDBACK_MS,
         },
         response_keys: vec![KEY_PRESENT.into(), KEY_ABSENT.into()],
+        key_aliases: None,
         expects_response: |_| true,
         evaluate: evaluate_expected_key,
-        status_hint: "← cerchio arancione PRESENTE · → ASSENTE".into(),
+        status_hint: run
+            .lang
+            .pick(
+                "← cerchio arancione PRESENTE · → ASSENTE",
+                "← orange circle PRESENT · → ABSENT",
+            )
+            .into(),
         score: Box::new(score_visual_search),
         draw,
     }
@@ -136,6 +143,7 @@ mod tests {
             seed: 8,
             practice: true,
             feedback_during_test: false,
+            lang: sintropia_content::i18n::Lang::It,
         };
         let params: VisualSearchParams =
             parse_params(&Settings::default().effective("visualSearch")).expect("default validi");

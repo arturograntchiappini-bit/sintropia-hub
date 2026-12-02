@@ -30,17 +30,21 @@ impl SintropiaApp {
             .auto_shrink(false)
             .show(ui, |ui| {
                 widgets::centered_column(ui, CONTENT_MAX_WIDTH, |ui| {
+                    let lang = self.lang;
                     widgets::page_header(
                         ui,
                         "Dashboard",
-                        "Catalogo dei test",
-                        "Dodici compiti cognitivi, ognuno con istruzioni, pratica e metriche: sceglierne uno per iniziare.",
+                        lang.pick("Catalogo dei test", "Test catalog"),
+                        lang.pick(
+                            "Dodici compiti cognitivi, ognuno con istruzioni, pratica e metriche: sceglierne uno per iniziare.",
+                            "Twelve cognitive tasks, each with instructions, practice and metrics: pick one to begin.",
+                        ),
                     );
                     self.dashboard_notices(ui);
                     self.catalog_index(ui);
                     ui.add_space(space::XL);
                     self.info_blocks(ui);
-                    widgets::footer(ui);
+                    widgets::footer(ui, lang);
                 });
             });
     }
@@ -101,17 +105,17 @@ impl SintropiaApp {
         meta: &TestMeta,
         width: f32,
     ) -> Option<TestId> {
-        let focus = data::focus_for(meta.id);
+        let focus = data::focus_for(meta.id, self.lang);
         let columns = layout::row_columns(width - NUMBER_COLUMN - ACTION_COLUMN);
         let painter = ui.painter().clone();
         let title = painter.layout(
-            meta.title.to_uppercase(),
+            meta.title(self.lang).to_uppercase(),
             FontId::new(26.0, theme::display_family()),
             theme::INK,
             columns.body,
         );
         let tags = painter.layout(
-            format!("{} · {}", meta.domain, focus.region_label).to_uppercase(),
+            format!("{} · {}", meta.domain(self.lang), focus.region_label).to_uppercase(),
             FontId::monospace(theme::LABEL_SIZE),
             theme::ACCENT_GLOW,
             columns.body,
@@ -189,27 +193,46 @@ impl SintropiaApp {
             ButtonKind::Secondary
         };
         let button_id = ui.scope_id().with(("start", index));
-        widgets::button_in(ui, button, button_id, kind, "Avvia").clicked()
+        widgets::button_in(
+            ui,
+            button,
+            button_id,
+            kind,
+            self.lang.pick("Avvia", "Start"),
+        )
+        .clicked()
     }
 
     fn info_blocks(&mut self, ui: &mut Ui) {
+        let lang = self.lang;
         let width = ui.available_width();
         let columns = layout::columns_for(width, INFO_CARD_MIN_WIDTH, space::L);
         let card = layout::card_width(width, columns, space::L);
         let blocks = [
             InfoBlock {
-                title: "Sessione",
-                text: "Componi una batteria di test su una linea temporale di fasi e punti nel tempo, poi eseguila in sequenza.".to_owned(),
-                action: "Apri sessione",
+                title: lang.pick("Sessione", "Session"),
+                text: lang
+                    .pick(
+                        "Componi una batteria di test su una linea temporale di fasi e punti nel tempo, poi eseguila in sequenza.",
+                        "Build a test battery on a timeline of phases and time points, then run it in sequence.",
+                    )
+                    .to_owned(),
+                action: lang.pick("Apri sessione", "Open session"),
                 target: Screen::Session,
             },
             InfoBlock {
-                title: "Fondamenti scientifici",
-                text: format!(
-                    "{} documenti di riferimento: paradigma, parametri, metriche e fonti di ogni test.",
-                    PAPERS.len()
+                title: lang.pick("Fondamenti scientifici", "Scientific background"),
+                text: lang.pick(
+                    format!(
+                        "{} documenti di riferimento: paradigma, parametri, metriche e fonti di ogni test.",
+                        PAPERS.len()
+                    ),
+                    format!(
+                        "{} reference documents: paradigm, parameters, metrics and sources for each test.",
+                        PAPERS.len()
+                    ),
                 ),
-                action: "Leggi i paper",
+                action: lang.pick("Leggi i paper", "Read the papers"),
                 target: Screen::Papers,
             },
         ];

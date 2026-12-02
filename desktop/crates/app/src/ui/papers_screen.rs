@@ -4,6 +4,8 @@ use eframe::egui::{self, RichText, Ui};
 use super::layout::{self, CONTENT_MAX_WIDTH};
 use super::widgets::{self, ButtonKind};
 use crate::app::{Screen, SintropiaApp};
+use sintropia_content::i18n::Lang;
+
 use crate::markdown;
 use crate::papers::{self, PAPERS};
 use crate::theme::{self, space};
@@ -38,20 +40,23 @@ impl SintropiaApp {
     }
 
     fn paper_index(&mut self, ui: &mut Ui, current: usize) {
-        ui.label(theme::eyebrow("Fondamenti scientifici").color(theme::ACCENT_GLOW));
+        let lang = self.lang;
+        ui.label(
+            theme::eyebrow(lang.pick("Fondamenti scientifici", "Scientific background"))
+                .color(theme::ACCENT_GLOW),
+        );
         ui.add_space(space::XS);
         ui.add(
             egui::TextEdit::singleline(&mut self.paper_query)
-                .hint_text("Cerca nei paper…")
+                .hint_text(lang.pick("Cerca nei paper…", "Search the papers…"))
                 .desired_width(f32::INFINITY)
                 .margin(egui::Margin::symmetric(10, 10)),
         );
-        let hits = papers::matching(&self.paper_query);
+        let hits = papers::matching(&self.paper_query, lang);
         ui.add_space(space::XS);
-        ui.label(theme::eyebrow(&format!(
-            "{} di {} documenti",
-            hits.len(),
-            PAPERS.len()
+        ui.label(theme::eyebrow(&lang.pick(
+            format!("{} di {} documenti", hits.len(), PAPERS.len()),
+            format!("{} of {} documents", hits.len(), PAPERS.len()),
         )));
         ui.add_space(space::S);
         let mut open = None;
@@ -61,14 +66,17 @@ impl SintropiaApp {
                 if hits.is_empty() {
                     ui.add(
                         egui::Label::new(
-                            RichText::new("Nessun paper corrisponde alla ricerca.")
-                                .color(theme::MUTED),
+                            RichText::new(lang.pick(
+                                "Nessun paper corrisponde alla ricerca.",
+                                "No paper matches the search.",
+                            ))
+                            .color(theme::MUTED),
                         )
                         .wrap(),
                     );
                 }
                 for &i in &hits {
-                    if index_entry(ui, i, i == current) {
+                    if index_entry(ui, i, i == current, lang) {
                         open = Some(i);
                     }
                 }
@@ -103,7 +111,13 @@ impl SintropiaApp {
             let Some(test) = PAPERS[index].test else {
                 return;
             };
-            if widgets::button(ui, ButtonKind::Secondary, "Vai al test").clicked() {
+            if widgets::button(
+                ui,
+                ButtonKind::Secondary,
+                self.lang.pick("Vai al test", "Go to test"),
+            )
+            .clicked()
+            {
                 self.navigate(Screen::Instructions(test));
             }
         });
@@ -116,34 +130,35 @@ impl SintropiaApp {
             return;
         }
         ui.add_space(space::M);
-        egui::CollapsingHeader::new(
-            RichText::new(format!("In questa pagina ({} sezioni)", outline.len()))
-                .size(theme::BODY_SIZE),
-        )
-        .id_salt("paper-outline")
-        .show(ui, |ui| {
-            for (position, (block, title)) in outline.iter().enumerate() {
-                let label = format!("{}  {title}", layout::format_index(position));
-                if ui
-                    .add(
-                        egui::Button::new(RichText::new(label).color(theme::ACCENT_GLOW))
-                            .frame(false),
-                    )
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .clicked()
-                {
-                    self.paper_jump = Some(*block);
+        let heading = self.lang.pick(
+            format!("In questa pagina ({} sezioni)", outline.len()),
+            format!("On this page ({} sections)", outline.len()),
+        );
+        egui::CollapsingHeader::new(RichText::new(heading).size(theme::BODY_SIZE))
+            .id_salt("paper-outline")
+            .show(ui, |ui| {
+                for (position, (block, title)) in outline.iter().enumerate() {
+                    let label = format!("{}  {title}", layout::format_index(position));
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new(label).color(theme::ACCENT_GLOW))
+                                .frame(false),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked()
+                    {
+                        self.paper_jump = Some(*block);
+                    }
                 }
-            }
-        });
+            });
     }
 }
 
 /// Voce dell'indice: titolo che va a capo, evidenziata se aperta. Ritorna `true` se cliccata.
-fn index_entry(ui: &mut Ui, index: usize, active: bool) -> bool {
+fn index_entry(ui: &mut Ui, index: usize, active: bool, lang: Lang) -> bool {
     let width = ui.available_width();
     let galley = ui.painter().layout(
-        PAPERS[index].short_title().to_owned(),
+        PAPERS[index].short_title(lang).to_owned(),
         egui::FontId::proportional(theme::BODY_SIZE),
         theme::INK,
         width - 2.0 * space::M,

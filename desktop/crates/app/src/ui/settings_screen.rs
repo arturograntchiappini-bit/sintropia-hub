@@ -6,6 +6,7 @@ use super::widgets::{self, NoticeKind};
 use crate::app::{Outcome, SintropiaApp};
 use crate::data::{self, FieldDesc, SectionDesc};
 use crate::theme::{self, space};
+use sintropia_content::i18n::Lang;
 
 const SECTION_MIN_WIDTH: f32 = 360.0;
 const VALUE_WIDTH: f32 = 112.0;
@@ -16,8 +17,11 @@ const SECTION_CHROME_HEIGHT: f32 = 78.0;
 const CARD_PADDING: f32 = 34.0;
 
 /// Testo dell'intervallo ammesso, es. «1 – 200 ms».
-fn range_text(field: &FieldDesc) -> String {
-    let unit = field.unit.map(|u| format!(" {u}")).unwrap_or_default();
+fn range_text(field: &FieldDesc, lang: Lang) -> String {
+    let unit = field
+        .unit(lang)
+        .map(|u| format!(" {u}"))
+        .unwrap_or_default();
     format!("{} – {}{unit}", field.min, field.max)
 }
 
@@ -27,17 +31,22 @@ impl SintropiaApp {
             .auto_shrink(false)
             .show(ui, |ui| {
                 widgets::centered_column(ui, CONTENT_MAX_WIDTH, |ui| {
+                    let lang = self.lang;
                     widgets::page_header(
                         ui,
-                        "Impostazioni",
-                        "Parametri dei test",
-                        "Valori usati quando avvii un test. Ogni campo è limitato al suo intervallo (passa il mouse sul valore per vederlo); «Ripristina» riporta la scheda ai valori predefiniti.",
+                        lang.pick("Impostazioni", "Settings"),
+                        lang.pick("Parametri dei test", "Test parameters"),
+                        lang.pick(
+                            "Valori usati quando avvii un test. Ogni campo è limitato al suo intervallo (passa il mouse sul valore per vederlo); «Ripristina» riporta la scheda ai valori predefiniti.",
+                            "Values used when you start a test. Each field is limited to its range (hover over the value to see it); “Reset” restores the card to its default values.",
+                        ),
                     );
+                    self.language_section(ui);
                     self.settings_notices(ui);
                     self.settings_toolbar(ui);
                     ui.add_space(space::M);
                     self.settings_grid(ui);
-                    widgets::footer(ui);
+                    widgets::footer(ui, lang);
                 });
             });
     }
@@ -49,28 +58,51 @@ impl SintropiaApp {
         }
     }
 
+    /// Lingua dell'interfaccia: vale subito e non fa parte delle modifiche da salvare.
+    fn language_section(&mut self, ui: &mut Ui) {
+        let lang = self.lang;
+        ui.label(theme::eyebrow("Lingua / Language").color(theme::ACCENT_GLOW));
+        ui.add_space(space::XS);
+        if let Some(chosen) = widgets::language_selector(ui, lang) {
+            self.set_language(chosen);
+        }
+        ui.add_space(space::XS);
+        ui.label(
+            RichText::new(lang.pick(
+                "Si applica subito e non fa parte delle impostazioni da salvare.",
+                "Applies immediately and is not part of the settings you save.",
+            ))
+            .color(theme::MUTED),
+        );
+        ui.add_space(space::L);
+    }
+
     fn settings_toolbar(&mut self, ui: &mut Ui) {
+        let lang = self.lang;
         ui.horizontal_wrapped(|ui| {
             let label = if self.settings_dirty {
-                "Salva modifiche"
+                lang.pick("Salva modifiche", "Save changes")
             } else {
-                "Salva"
+                lang.pick("Salva", "Save")
             };
             if widgets::primary_button(ui, label).clicked() {
                 self.save_settings();
             }
             if self.settings_dirty {
-                ui.label(RichText::new("modifiche non salvate").color(theme::ACCENT_GLOW));
+                ui.label(
+                    RichText::new(lang.pick("modifiche non salvate", "unsaved changes"))
+                        .color(theme::ACCENT_GLOW),
+                );
             }
         });
         ui.add_space(space::S);
         match &self.settings_outcome {
             Some(Outcome::Saved(path)) => {
-                widgets::notice(
-                    ui,
-                    NoticeKind::Info,
-                    &format!("Salvato in {}", path.display()),
+                let saved = lang.pick(
+                    format!("Salvato in {}", path.display()),
+                    format!("Saved to {}", path.display()),
                 );
+                widgets::notice(ui, NoticeKind::Info, &saved);
             }
             Some(Outcome::Failed(message)) => widgets::notice(ui, NoticeKind::Error, message),
             None => {}
@@ -78,13 +110,17 @@ impl SintropiaApp {
     }
 
     fn save_settings(&mut self) {
-        self.settings_outcome = Some(match self.settings.save_to(&self.settings_path) {
+        let lang = self.lang;
+        self.settings_outcome = Some(match self.settings.save_to(&self.settings_path, lang) {
             Ok(()) => {
                 self.settings_dirty = false;
                 self.settings_warning = None;
                 Outcome::Saved(self.settings_path.clone())
             }
-            Err(e) => Outcome::Failed(format!("Salvataggio non riuscito: {e}")),
+            Err(e) => Outcome::Failed(lang.pick(
+                format!("Salvataggio non riuscito: {e}"),
+                format!("Save failed: {e}"),
+            )),
         });
     }
 
@@ -110,13 +146,13 @@ impl SintropiaApp {
         theme::card_frame().show(ui, |ui| {
             ui.set_width(card - CARD_PADDING);
             ui.set_min_height(height);
-            ui.label(RichText::new(section.title).size(17.0));
+            ui.label(RichText::new(section.title(self.lang)).size(17.0));
             ui.add_space(space::S);
             for field in section.fields {
                 self.param_row(ui, section.test_key, field);
             }
             ui.add_space(space::XS);
-            if widgets::ghost_button(ui, "Ripristina").clicked() {
+            if widgets::ghost_button(ui, self.lang.pick("Ripristina", "Reset")).clicked() {
                 self.settings.reset(section.test_key);
                 self.settings_dirty = true;
             }
@@ -129,11 +165,14 @@ impl SintropiaApp {
             return;
         };
         let decimals = if field.step >= 1.0 { 0 } else { 2 };
-        let suffix = field.unit.map(|u| format!(" {u}")).unwrap_or_default();
+        let suffix = field
+            .unit(self.lang)
+            .map(|u| format!(" {u}"))
+            .unwrap_or_default();
         let changed = ui
             .horizontal(|ui| {
                 ui.set_min_height(FIELD_ROW_HEIGHT - space::XS);
-                ui.add(egui::Label::new(field.label).truncate());
+                ui.add(egui::Label::new(field.label(self.lang)).truncate());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let drag = egui::DragValue::new(&mut value)
                         .range(field.min..=field.max)
@@ -141,7 +180,7 @@ impl SintropiaApp {
                         .fixed_decimals(decimals)
                         .suffix(suffix);
                     ui.add_sized([VALUE_WIDTH, theme::CONTROL_HEIGHT - 8.0], drag)
-                        .on_hover_text(range_text(field))
+                        .on_hover_text(range_text(field, self.lang))
                         .changed()
                 })
                 .inner
@@ -168,11 +207,11 @@ mod tests {
             max: 2000.0,
             step: 10.0,
         };
-        assert_eq!(range_text(&with_unit), "100 – 2000 ms");
+        assert_eq!(range_text(&with_unit, Lang::It), "100 – 2000 ms");
         let bare = FieldDesc {
             unit: None,
             ..with_unit
         };
-        assert_eq!(range_text(&bare), "100 – 2000");
+        assert_eq!(range_text(&bare, Lang::It), "100 – 2000");
     }
 }

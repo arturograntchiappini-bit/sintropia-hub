@@ -83,7 +83,12 @@ pub fn trial_spec(
 
 /// Incapsula un piano nel runner egui.
 pub fn boxed_runner<S: 'static>(plan: RtPlan<S>, ctx: &RunContext) -> Box<dyn TestRunner> {
-    Box::new(RtRunner::new(plan, ctx.practice, ctx.feedback_during_test))
+    Box::new(RtRunner::new(
+        plan,
+        ctx.practice,
+        ctx.feedback_during_test,
+        ctx.lang,
+    ))
 }
 
 /// Colori degli stimoli (da `src/ui/theme.ts`, `STIMULUS_COLORS`).
@@ -131,11 +136,14 @@ mod smoke_tests {
         let mut runner = create_runner(
             test,
             params,
-            "S-TEST".into(),
-            "2026-01-01T00:00:00.000Z".into(),
-            7,
-            true,
-            false,
+            super::RunContext {
+                session_id: "S-TEST".into(),
+                started_at: "2026-01-01T00:00:00.000Z".into(),
+                seed: 7,
+                practice: true,
+                feedback_during_test: false,
+                lang: sintropia_content::i18n::Lang::It,
+            },
         )
         .expect("runner creabile coi parametri di default");
         for frame in 0..frames {

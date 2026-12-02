@@ -128,9 +128,16 @@ pub fn plan(params: &Params, run: &RunContext) -> RtPlan<Stimulus> {
             practice_feedback_ms: PRACTICE_FEEDBACK_MS,
         },
         response_keys: vec![KEY_SAME.into(), KEY_DIFFERENT.into()],
+        key_aliases: None,
         expects_response: |_| true,
         evaluate: evaluate_expected_key,
-        status_hint: "← figure UGUALI (solo ruotate) · → figure DIVERSE (speculari)".into(),
+        status_hint: run
+            .lang
+            .pick(
+                "← figure UGUALI (solo ruotate) · → figure DIVERSE (speculari)",
+                "← SAME figures (rotated only) · → DIFFERENT figures (mirror images)",
+            )
+            .into(),
         score: Box::new(score_mental_rotation),
         draw,
     }
@@ -157,6 +164,7 @@ mod tests {
             seed: 13,
             practice: true,
             feedback_during_test: false,
+            lang: sintropia_content::i18n::Lang::It,
         };
         let params: Params =
             parse_params(&Settings::default().effective("mentalRotation")).expect("default validi");

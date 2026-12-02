@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde_json::{Map, Value};
+use sintropia_content::i18n::Lang;
 use sintropia_core::TestId;
 
 pub use sintropia_content::catalog::{
@@ -86,12 +87,12 @@ fn numeric_fields(fields: &Map<String, Value>) -> BTreeMap<String, f64> {
 }
 
 /// Istruzioni di un test, adattate ai parametri (livello n dell'N-Back, cifra bersaglio del SART).
-pub fn instructions_for(id: TestId, params: &BTreeMap<String, f64>) -> Instruction {
+pub fn instructions_for(id: TestId, params: &BTreeMap<String, f64>, lang: Lang) -> Instruction {
     let json: Map<String, Value> = params
         .iter()
         .map(|(k, v)| (k.clone(), Value::from(*v)))
         .collect();
-    sintropia_content::catalog::instructions_for(id, Some(&json))
+    sintropia_content::catalog::instructions_for(id, Some(&json), lang)
 }
 
 #[cfg(test)]
@@ -126,7 +127,7 @@ mod tests {
             );
             assert!(!default_params(key).is_empty(), "default {key}");
             assert!(
-                !instructions_for(m.id, &default_params(key))
+                !instructions_for(m.id, &default_params(key), Lang::It)
                     .paragraphs
                     .is_empty(),
                 "istruzioni {key}"
@@ -151,6 +152,7 @@ mod tests {
     fn should_adapt_sart_instruction_to_target_digit() {
         let mut p = default_params("sart");
         p.insert("targetDigit".into(), 7.0);
-        assert!(instructions_for(TestId::Sart, &p).key_hints[0].ends_with("tranne il 7"));
+        assert!(instructions_for(TestId::Sart, &p, Lang::It).key_hints[0].ends_with("tranne il 7"));
+        assert!(instructions_for(TestId::Sart, &p, Lang::En).key_hints[0].ends_with("except 7"));
     }
 }

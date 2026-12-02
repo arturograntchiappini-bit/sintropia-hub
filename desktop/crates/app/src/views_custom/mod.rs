@@ -10,6 +10,7 @@ use std::time::Instant;
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
+use sintropia_content::i18n::Lang;
 use sintropia_core::TestId;
 
 pub use corsi::CorsiRunner;
@@ -31,6 +32,7 @@ pub struct RunnerSpec<'a> {
     pub practice: bool,
     /// Feedback durante i test a tempo di reazione; Corsi e WCST lo mostrano sempre.
     pub feedback: bool,
+    pub lang: Lang,
 }
 
 /// Numeri interi come interi JSON (serde non converte `3.0` in `u32`).
@@ -78,6 +80,7 @@ pub fn create_custom_runner(spec: &RunnerSpec) -> Option<Box<dyn TestRunner>> {
             spec.seed,
             spec.practice,
             spec.feedback,
+            spec.lang,
         ))),
         TestId::Wcst => Some(Box::new(WcstRunner::new(
             params_or_default(spec.params, sintropia_engines::defaults::all_params().wcst),
@@ -86,6 +89,7 @@ pub fn create_custom_runner(spec: &RunnerSpec) -> Option<Box<dyn TestRunner>> {
             spec.seed,
             spec.practice,
             spec.feedback,
+            spec.lang,
         ))),
         TestId::TrailMaking => Some(Box::new(TrailMakingRunner::new(
             params_or_default(
@@ -97,6 +101,7 @@ pub fn create_custom_runner(spec: &RunnerSpec) -> Option<Box<dyn TestRunner>> {
             spec.seed,
             spec.practice,
             spec.feedback,
+            spec.lang,
         ))),
         _ => None,
     }
@@ -139,6 +144,7 @@ mod tests {
             seed: 1,
             practice: false,
             feedback: false,
+            lang: Lang::It,
         };
         assert!(create_custom_runner(&spec(TestId::Corsi)).is_some());
         assert!(create_custom_runner(&spec(TestId::Wcst)).is_some());

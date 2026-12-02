@@ -1,10 +1,12 @@
-//! Paper markdown di `docs/scientific/*.md`, incorporati a compile time dal repo.
+//! Paper markdown di `docs/scientific/*.md` (italiano) e `docs/scientific/en/*.md` (inglese), incorporati a compile time.
+use sintropia_content::i18n::Lang;
 use sintropia_core::TestId;
 
 pub struct Paper {
     pub file: &'static str,
     pub test: Option<TestId>,
-    pub source: &'static str,
+    pub source_it: &'static str,
+    pub source_en: &'static str,
 }
 
 macro_rules! paper {
@@ -12,7 +14,8 @@ macro_rules! paper {
         Paper {
             file: $file,
             test: $test,
-            source: include_str!(concat!("../../../../docs/scientific/", $file)),
+            source_it: include_str!(concat!("../../../../docs/scientific/", $file)),
+            source_en: include_str!(concat!("../../../../docs/scientific/en/", $file)),
         }
     };
 }
@@ -34,9 +37,14 @@ pub const PAPERS: [Paper; 13] = [
 ];
 
 impl Paper {
+    /// Testo markdown nella lingua data.
+    pub fn source(&self, lang: Lang) -> &'static str {
+        lang.pick(self.source_it, self.source_en)
+    }
+
     /// Titolo = primo `# ` del documento (ripiega sul nome file).
-    pub fn title(&self) -> &str {
-        self.source
+    pub fn title(&self, lang: Lang) -> &str {
+        self.source(lang)
             .lines()
             .find_map(|l| l.strip_prefix("# "))
             .map(str::trim)
@@ -45,11 +53,11 @@ impl Paper {
 }
 
 impl Paper {
-    /// Titolo senza il suffisso comune « — Riferimenti scientifici», per l'indice.
-    pub fn short_title(&self) -> &str {
-        let title = self.title();
+    /// Titolo senza il suffisso comune « — Riferimenti scientifici» / « — Scientific references», per l'indice.
+    pub fn short_title(&self, lang: Lang) -> &str {
+        let title = self.title(lang);
         title
-            .strip_suffix(" — Riferimenti scientifici")
+            .strip_suffix(lang.pick(" — Riferimenti scientifici", " — Scientific references"))
             .unwrap_or(title)
     }
 }
@@ -65,13 +73,13 @@ pub fn paper_for(test: TestId) -> Option<usize> {
 }
 
 /// Indici dei paper il cui titolo o testo contiene `query` (senza distinzione di maiuscole); tutti se vuota.
-pub fn matching(query: &str) -> Vec<usize> {
+pub fn matching(query: &str, lang: Lang) -> Vec<usize> {
     let needle = query.trim().to_lowercase();
     (0..PAPERS.len())
         .filter(|&i| {
             needle.is_empty()
-                || PAPERS[i].title().to_lowercase().contains(&needle)
-                || PAPERS[i].source.to_lowercase().contains(&needle)
+                || PAPERS[i].title(lang).to_lowercase().contains(&needle)
+                || PAPERS[i].source(lang).to_lowercase().contains(&needle)
         })
         .collect()
 }
@@ -82,22 +90,30 @@ mod tests {
 
     #[test]
     fn should_drop_common_suffix_from_short_title() {
-        assert_eq!(PAPERS[0].short_title(), "Stroop Task");
-        assert!(PAPERS.iter().all(|p| !p.short_title().is_empty()));
+        assert_eq!(PAPERS[0].short_title(Lang::It), "Stroop Task");
+        for lang in Lang::ALL {
+            assert!(PAPERS.iter().all(|p| !p.short_title(lang).is_empty()));
+            assert!(PAPERS[0].title(lang).len() > PAPERS[0].short_title(lang).len());
+        }
     }
 
     #[test]
     fn should_filter_papers_by_title_or_body_and_return_all_when_empty() {
-        assert_eq!(matching("  ").len(), PAPERS.len());
-        assert!(matching("zzzz-non-esiste-zzzz").is_empty());
-        assert!(matching("STROOP").contains(&0));
+        for lang in Lang::ALL {
+            assert_eq!(matching("  ", lang).len(), PAPERS.len());
+            assert!(matching("zzzz-non-esiste-zzzz", lang).is_empty());
+            assert!(matching("STROOP", lang).contains(&0));
+        }
     }
 
     #[test]
     fn should_have_titles_and_map_stroop2_to_stroop_paper() {
-        assert!(PAPERS
-            .iter()
-            .all(|p| !p.source.is_empty() && p.title() != p.file));
+        for lang in Lang::ALL {
+            assert!(PAPERS
+                .iter()
+                .all(|p| !p.source(lang).is_empty() && p.title(lang) != p.file));
+        }
+        assert!(PAPERS.iter().any(|p| p.source_it != p.source_en));
         assert_eq!(paper_for(TestId::Stroop2), paper_for(TestId::Stroop1));
         assert!(paper_for(TestId::Sart).is_some());
     }

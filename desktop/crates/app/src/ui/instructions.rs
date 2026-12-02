@@ -1,5 +1,6 @@
 //! Schermata di istruzioni prima di ogni test (come `Instructions.tsx`).
 use eframe::egui::{self, Key, RichText, Ui};
+use sintropia_content::i18n::Lang;
 use sintropia_core::TestId;
 
 use super::widgets;
@@ -21,13 +22,14 @@ impl SintropiaApp {
             self.start_test(test);
             return;
         }
+        let lang = self.lang;
         let params = self.settings.effective(test.as_str());
-        let instruction = data::instructions_for(test, &params);
+        let instruction = data::instructions_for(test, &params, lang);
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
                 widgets::centered_column(ui, READING_WIDTH, |ui| {
-                    widgets::page_header(ui, "Istruzioni", &instruction.title, "");
+                    widgets::page_header(ui, lang.pick("Istruzioni", "Instructions"), &instruction.title, "");
                     for paragraph in &instruction.paragraphs {
                         ui.add(
                             egui::Label::new(RichText::new(paragraph).size(17.5)).wrap(),
@@ -35,15 +37,16 @@ impl SintropiaApp {
                         ui.add_space(space::XS);
                     }
                     ui.add_space(space::L);
-                    key_box(ui, &instruction.key_hints);
+                    key_box(ui, &instruction.key_hints, lang);
                     ui.add_space(space::XL);
                     self.instruction_actions(ui, test);
                     ui.add_space(space::M);
                     ui.add(
                         egui::Label::new(
-                            RichText::new(
+                            RichText::new(lang.pick(
                                 "Prima del test vero c’è una breve pratica con feedback. Invio per iniziare, Esc per tornare al catalogo.",
-                            )
+                                "Before the actual test there is a short practice with feedback. Press Enter to start, Esc to go back to the catalog.",
+                            ))
                             .color(theme::MUTED),
                         )
                         .wrap(),
@@ -54,15 +57,23 @@ impl SintropiaApp {
     }
 
     fn instruction_actions(&mut self, ui: &mut Ui, test: TestId) {
+        let lang = self.lang;
         ui.horizontal_wrapped(|ui| {
-            if widgets::primary_button(ui, "Inizia").clicked() {
+            if widgets::primary_button(ui, lang.pick("Inizia", "Start")).clicked() {
                 self.start_test(test);
             }
-            if widgets::ghost_button(ui, "← Torna al catalogo").clicked() {
+            if widgets::ghost_button(ui, lang.pick("← Torna al catalogo", "← Back to catalog"))
+                .clicked()
+            {
                 self.navigate(Screen::Dashboard);
             }
             if let Some(index) = papers::paper_for(test) {
-                if widgets::secondary_button(ui, "Base scientifica del test").clicked() {
+                if widgets::secondary_button(
+                    ui,
+                    lang.pick("Base scientifica del test", "Scientific background"),
+                )
+                .clicked()
+                {
                     self.navigate(Screen::PaperReader(index));
                 }
             }
@@ -71,14 +82,14 @@ impl SintropiaApp {
 }
 
 /// Riquadro «Tasti» con lo schema dei comandi.
-fn key_box(ui: &mut Ui, hints: &[String]) {
+fn key_box(ui: &mut Ui, hints: &[String], lang: Lang) {
     egui::Frame::new()
         .fill(theme::ACCENT_SOFT)
         .stroke(egui::Stroke::new(1.0, theme::LINE))
         .inner_margin(egui::Margin::symmetric(24, 16))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(theme::eyebrow("Tasti").color(theme::ACCENT_GLOW));
+            ui.label(theme::eyebrow(lang.pick("Tasti", "Keys")).color(theme::ACCENT_GLOW));
             ui.add_space(space::XS);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(space::XXL, space::S);

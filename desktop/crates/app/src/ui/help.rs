@@ -1,11 +1,14 @@
 //! Guida «?» (F1): elenco dei tasti dell'applicazione, in una finestra sopra la schermata corrente.
 use eframe::egui::{self, Align2, RichText, Ui};
+use sintropia_content::i18n::Lang;
 
 use crate::theme::{self, space};
 
+type Row = (&'static [&'static str], &'static str);
+type Group = (&'static str, &'static [Row]);
+
 /// Gruppi di scorciatoie: titolo e coppie (tasti, azione). I tasti sono disegnati come keycap.
-#[allow(clippy::type_complexity)]
-const GROUPS: &[(&str, &[(&[&str], &str)])] = &[
+const GROUPS_IT: &[Group] = &[
     (
         "Ovunque",
         &[
@@ -48,6 +51,46 @@ const GROUPS: &[(&str, &[(&[&str], &str)])] = &[
     ),
 ];
 
+const GROUPS_EN: &[Group] = &[
+    (
+        "Everywhere",
+        &[
+            (&["F1"], "opens and closes this guide"),
+            (&["Esc"], "goes back, closes the guide or pauses the test"),
+        ],
+    ),
+    (
+        "Test catalog",
+        &[
+            (&["↑", "↓"], "selects a test"),
+            (&["Enter"], "opens the instructions of the selected test"),
+        ],
+    ),
+    (
+        "Instructions",
+        &[
+            (&["Enter"], "starts the test (with practice)"),
+            (&["Esc"], "goes back to the catalog"),
+        ],
+    ),
+    (
+        "During a test",
+        &[
+            (&["Space"], "response in PVT, SART, Go / No-Go and N-Back"),
+            (
+                &["←", "→"],
+                "response in Flanker, Visual Search and Mental Rotation",
+            ),
+            (&["click"], "response in Corsi, WCST and Trail Making"),
+            (
+                &["R", "G", "B", "Y"],
+                "red, green, blue and yellow in Stroop",
+            ),
+            (&["Esc"], "pause: resume, export partial data or quit"),
+        ],
+    ),
+];
+
 /// Disegna un keycap inline e restituisce il suo ingombro.
 fn keycap(ui: &mut Ui, label: &str) {
     egui::Frame::new()
@@ -59,7 +102,7 @@ fn keycap(ui: &mut Ui, label: &str) {
         });
 }
 
-fn group_ui(ui: &mut Ui, title: &str, rows: &[(&[&str], &str)]) {
+fn group_ui(ui: &mut Ui, title: &str, rows: &[Row]) {
     ui.add_space(space::S);
     ui.label(theme::eyebrow(title).color(theme::ACCENT_GLOW));
     for (keys, action) in rows {
@@ -82,14 +125,14 @@ fn group_ui(ui: &mut Ui, title: &str, rows: &[(&[&str], &str)]) {
 const KEYS_COLUMN: f32 = 150.0;
 
 /// Mostra la guida; `open` diventa falso se l'utente la chiude.
-pub fn help_window(ctx: &egui::Context, open: &mut bool) {
-    egui::Window::new("Scorciatoie da tastiera")
+pub fn help_window(ctx: &egui::Context, open: &mut bool, lang: Lang) {
+    egui::Window::new(lang.pick("Scorciatoie da tastiera", "Keyboard shortcuts"))
         .open(open)
         .collapsible(false)
         .resizable(false)
         .anchor(Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
         .show(ctx, |ui| {
-            for (title, rows) in GROUPS {
+            for (title, rows) in lang.pick(GROUPS_IT, GROUPS_EN) {
                 group_ui(ui, title, rows);
             }
         });
