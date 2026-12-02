@@ -7,6 +7,12 @@ import type { TrialSpec } from '../runtime/sequencer';
 import { conditionLabel, type SearchColor, type VisualSearchParams, type VisualSearchStimulus } from '../../engine/tests/visualSearch';
 import { generateVisualSearchSeeded, scoreVisualSearch } from '../../engine/backend';
 import type { TestResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{ field: string; hint: string }> = {
+  it: { field: 'Campo di ricerca', hint: '← cerchio arancione PRESENTE · → ASSENTE' },
+  en: { field: 'Search field', hint: '← orange circle PRESENT · → ABSENT' },
+};
 
 interface VisualSearchViewProps {
   params: VisualSearchParams;
@@ -31,8 +37,9 @@ function toSpec(s: VisualSearchStimulus): TrialSpec {
 }
 
 function Field({ stimulus }: { stimulus: VisualSearchStimulus }): JSX.Element {
+  const t = useI18n(TEXT);
   return (
-    <svg width={FIELD_PX} height={FIELD_PX} viewBox={`0 0 ${FIELD_PX} ${FIELD_PX}`} role="img" aria-label="Campo di ricerca">
+    <svg width={FIELD_PX} height={FIELD_PX} viewBox={`0 0 ${FIELD_PX} ${FIELD_PX}`} role="img" aria-label={t.field}>
       {stimulus.items.map((item, i) => {
         const cx = item.x * FIELD_PX;
         const cy = item.y * FIELD_PX;
@@ -47,6 +54,7 @@ function Field({ stimulus }: { stimulus: VisualSearchStimulus }): JSX.Element {
 }
 
 export function VisualSearchView(props: VisualSearchViewProps): JSX.Element {
+  const t = useI18n(TEXT);
   const { params, sessionId, startedAt, seed } = props;
   const practice = generateVisualSearchSeeded({ ...params, nTrials: params.practiceTrials }, seed + 1).map(toSpec);
   const test = generateVisualSearchSeeded(params, seed).map(toSpec);
@@ -69,7 +77,7 @@ export function VisualSearchView(props: VisualSearchViewProps): JSX.Element {
     expectsResponse: () => true,
     evaluate: (t, key) => key === ((t.data as VisualSearchStimulus).present ? KEY_PRESENT : KEY_ABSENT),
     renderStimulus: (t, show) => (show ? <Field stimulus={t.data as VisualSearchStimulus} /> : null),
-    statusHint: '← cerchio arancione PRESENTE · → ASSENTE',
+    statusHint: t.hint,
     score: scoreVisualSearch,
   };
 

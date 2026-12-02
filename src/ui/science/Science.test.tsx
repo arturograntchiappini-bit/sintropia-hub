@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Science } from './Science';
 import { PAPERS } from './papers';
+import { I18nProvider } from '../../i18n/I18nProvider';
 
 const noop = (): void => {};
 
@@ -36,5 +37,21 @@ describe('Science', () => {
   it('rende le formule come MathML', async () => {
     const { container } = render(<Science slug="gonogo" onSelectPaper={noop} onBack={noop} backLabel="Home" />);
     await waitFor(() => expect(container.querySelector('math')).not.toBeNull());
+  });
+
+  it('in inglese mostra indice e paper in inglese', async () => {
+    render(
+      <I18nProvider initial="en">
+        <Science slug={null} onSelectPaper={noop} onBack={noop} backLabel="Home" />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: /What each test measures/ })).toBeInTheDocument();
+    render(
+      <I18nProvider initial="en">
+        <Science slug="flanker" onSelectPaper={noop} onBack={noop} backLabel="Home" />
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Flanker Task (Eriksen)' })).toBeInTheDocument());
+    expect(screen.getByRole('navigation', { name: 'Paper outline' })).toBeInTheDocument();
   });
 });

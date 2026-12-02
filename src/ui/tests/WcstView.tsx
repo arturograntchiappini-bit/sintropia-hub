@@ -17,6 +17,45 @@ import {
 import { buildWcstDeckSeeded, scoreWcst } from '../../engine/backend';
 import { realScheduler, performanceClock } from '../../engine/clock';
 import type { TestResult, TrialResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{
+  hint: string;
+  card: (n: number, total: number) => string;
+  toSort: string;
+  correct: string;
+  incorrect: string;
+  matchPrefix: string;
+  color: string;
+  shape: string;
+  or: string;
+  number: string;
+}> = {
+  it: {
+    hint: 'Clicca la carta di riferimento a cui abbinare quella da smistare',
+    card: (n, total) => `Carta ${n}/${total}`,
+    toSort: 'Carta da smistare',
+    correct: 'Corretto',
+    incorrect: 'Errato',
+    matchPrefix: 'Abbinala a una di queste — per',
+    color: 'colore',
+    shape: 'forma',
+    or: 'o',
+    number: 'numero',
+  },
+  en: {
+    hint: 'Click the reference card that matches the card to be sorted',
+    card: (n, total) => `Card ${n}/${total}`,
+    toSort: 'Card to sort',
+    correct: 'Correct',
+    incorrect: 'Incorrect',
+    matchPrefix: 'Match it to one of these — by',
+    color: 'color',
+    shape: 'shape',
+    or: 'or',
+    number: 'number',
+  },
+};
 
 interface WcstViewProps {
   params: WcstParams;
@@ -31,6 +70,7 @@ interface WcstViewProps {
 
 export function WcstView(props: WcstViewProps): JSX.Element {
   const { params, sessionId, startedAt, seed } = props;
+  const t = useI18n(TEXT);
   const deck = useMemo(() => buildWcstDeckSeeded(params.deckSize, seed), [params.deckSize, seed]);
 
   const [deckIndex, setDeckIndex] = useState(0);
@@ -116,9 +156,9 @@ export function WcstView(props: WcstViewProps): JSX.Element {
     <StimulusStage
       statusBar={
         <div className="flex items-center justify-between">
-          <span>Clicca la carta di riferimento a cui abbinare quella da smistare</span>
+          <span>{t.hint}</span>
           <span className="tabular-nums">
-            Carta {Math.min(deckIndex + 1, deck.length)}/{deck.length}
+            {t.card(Math.min(deckIndex + 1, deck.length), deck.length)}
           </span>
         </div>
       }
@@ -127,7 +167,7 @@ export function WcstView(props: WcstViewProps): JSX.Element {
         {/* Carta da smistare (in alto) */}
         {target && (
           <div className="flex flex-col items-center gap-2">
-            <span className="text-xs uppercase tracking-wide text-muted">Carta da smistare</span>
+            <span className="text-xs uppercase tracking-wide text-muted">{t.toSort}</span>
             <CardFace card={target} />
           </div>
         )}
@@ -138,7 +178,7 @@ export function WcstView(props: WcstViewProps): JSX.Element {
             <span
               className={`text-xl font-semibold ${feedback === 'correct' ? 'text-accent' : 'text-danger'}`}
             >
-              {feedback === 'correct' ? 'Corretto' : 'Errato'}
+              {feedback === 'correct' ? t.correct : t.incorrect}
             </span>
           )}
         </div>
@@ -146,8 +186,8 @@ export function WcstView(props: WcstViewProps): JSX.Element {
         {/* Carte di riferimento (in basso, cliccabili) */}
         <div className="flex flex-col items-center gap-2">
           <span className="text-xs text-muted">
-            Abbinala a una di queste — per <strong className="text-ink">colore</strong>,{' '}
-            <strong className="text-ink">forma</strong> o <strong className="text-ink">numero</strong>
+            {t.matchPrefix} <strong className="text-ink">{t.color}</strong>,{' '}
+            <strong className="text-ink">{t.shape}</strong> {t.or} <strong className="text-ink">{t.number}</strong>
           </span>
           <div className="flex gap-4">
             {WCST_STIMULUS_CARDS.map((c, i) => (

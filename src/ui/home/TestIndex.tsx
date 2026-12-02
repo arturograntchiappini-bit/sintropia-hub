@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { TEST_CATALOG, type TestMeta } from '../router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { TestMeta } from '../router';
+import { catalogFor } from '../../i18n/catalog';
+import { useLanguage } from '../../i18n/I18nProvider';
 import type { TestId } from '../../engine/types';
 import { focusFor } from './testFocus';
 
@@ -12,14 +14,16 @@ const CENTER_BAND = '-45% 0px -45% 0px';
 
 /** Indice numerato dei test. Il riquadro sotto il cursore (o al centro dello schermo) accende la sua regione cerebrale. */
 export function TestIndex({ onSelectTest, onFocusChange }: TestIndexProps): JSX.Element {
+  const { language } = useLanguage();
+  const catalog = useMemo(() => catalogFor(language), [language]);
   const [pointed, setPointed] = useState<TestId | null>(null);
   const [centered, setCentered] = useState<TestId | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const activeId = pointed ?? centered;
 
   useEffect(() => {
-    onFocusChange(TEST_CATALOG.find((meta) => meta.id === activeId) ?? null);
-  }, [activeId, onFocusChange]);
+    onFocusChange(catalog.find((meta) => meta.id === activeId) ?? null);
+  }, [activeId, catalog, onFocusChange]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -40,7 +44,7 @@ export function TestIndex({ onSelectTest, onFocusChange }: TestIndexProps): JSX.
 
   return (
     <ul ref={listRef} className="border-b border-line">
-      {TEST_CATALOG.map((meta, index) => (
+      {catalog.map((meta, index) => (
         <li key={meta.id} data-test-id={meta.id} className="reveal" style={{ '--delay': `${index * 60}ms` } as React.CSSProperties}>
           <button
             onClick={() => onSelectTest(meta.id)}
@@ -57,12 +61,12 @@ export function TestIndex({ onSelectTest, onFocusChange }: TestIndexProps): JSX.
                 {meta.title}
               </span>
               <span className="mt-2 block font-mono text-[11px] uppercase tracking-[0.16em] text-accent-glow">
-                {meta.domain} <span className="text-muted">· {focusFor(meta.id).regionLabel}</span>
+                {meta.domain} <span className="text-muted">· {focusFor(meta.id, language).regionLabel}</span>
               </span>
-              <span className="mt-2 block max-w-md text-sm leading-relaxed text-muted">{focusFor(meta.id).task}</span>
+              <span className="mt-2 block max-w-md text-sm leading-relaxed text-muted">{focusFor(meta.id, language).task}</span>
             </span>
             <span aria-hidden className="test-row-arrow pt-1 font-mono text-xl text-accent">→</span>
-            <span className="sr-only">Avvia test</span>
+            <span className="sr-only">{language === 'en' ? 'Start test' : 'Avvia test'}</span>
           </button>
         </li>
       ))}

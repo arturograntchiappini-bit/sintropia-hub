@@ -11,6 +11,7 @@ import { SessionResults } from './SessionResults';
 import { TestHost } from '../tests/TestHost';
 import { Button } from '../components/Button';
 import { StimulusStage } from '../runtime/StimulusStage';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
 import { playAlert } from './alert';
 import { saveRun, clearRun } from './storage';
 import {
@@ -21,6 +22,23 @@ import {
   type TimePin,
 } from '../../engine/session/model';
 import type { TestResult } from '../../engine/types';
+
+const TEXT: Translations<{ title: string; body: string; stay: string; partial: string; leave: string }> = {
+  it: {
+    title: 'Uscire dalla sessione?',
+    body: 'Puoi riprendere più tardi (la sessione resta salvata), vedere i risultati parziali raccolti finora, oppure restare.',
+    stay: 'Resta nella sessione',
+    partial: 'Vedi risultati parziali',
+    leave: 'Esci (riprendibile dal menu)',
+  },
+  en: {
+    title: 'Leave the session?',
+    body: 'You can resume later (the session stays saved), view the partial results collected so far, or stay.',
+    stay: 'Stay in the session',
+    partial: 'View partial results',
+    leave: 'Exit (resumable from the menu)',
+  },
+};
 
 interface SessionRunnerProps {
   initialRun: SessionRun;
@@ -41,6 +59,7 @@ function now(): number {
 }
 
 export function SessionRunner({ initialRun, feedbackDuringTest, onExit }: SessionRunnerProps): JSX.Element {
+  const t = useI18n(TEXT);
   const [run, setRun] = useState<SessionRun>(initialRun);
   const [mode, setMode] = useState<Mode>(initialRun.finished ? 'done' : 'wait');
   const [, setTick] = useState(0);
@@ -215,18 +234,17 @@ export function SessionRunner({ initialRun, feedbackDuringTest, onExit }: Sessio
       {exiting && (
         <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/20">
           <div className="mx-auto max-w-md rounded-card border border-line bg-surface p-8 text-center">
-            <h2 className="text-lg font-semibold text-ink">Uscire dalla sessione?</h2>
+            <h2 className="text-lg font-semibold text-ink">{t.title}</h2>
             <p className="mt-3 text-sm text-muted">
-              Puoi riprendere più tardi (la sessione resta salvata), vedere i risultati parziali
-              raccolti finora, oppure restare.
+              {t.body}
             </p>
             <div className="mt-6 flex flex-col gap-2">
-              <Button onClick={() => setExiting(false)}>Resta nella sessione</Button>
+              <Button onClick={() => setExiting(false)}>{t.stay}</Button>
               <Button variant="secondary" onClick={() => setMode('done')}>
-                Vedi risultati parziali
+                {t.partial}
               </Button>
               <Button variant="ghost" onClick={() => exitToMenu(false)}>
-                Esci (riprendibile dal menu)
+                {t.leave}
               </Button>
             </div>
           </div>

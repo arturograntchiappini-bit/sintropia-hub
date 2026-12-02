@@ -57,6 +57,15 @@ describe('toHtmlReport', () => {
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
     expect(escapeHtml('&<>"\'')).toBe('&amp;&lt;&gt;&quot;&#39;');
   });
+  it('should_render_the_report_in_english_with_translated_labels', () => {
+    const r = { ...result, summary: [{ label: 'RT medio Go corretti', value: 415, unit: 'ms' }] };
+    const html = toHtmlReport(r, 'Go/No-Go', '2026-10-23', 'en');
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('Mean RT, correct Go');
+    expect(html).toContain('Session code');
+    expect(html).toContain('<h2>Metrics</h2>');
+    expect(html).not.toContain('Codice sessione');
+  });
   it('should_include_metrics_params_and_session_code', () => {
     const html = toHtmlReport(result, 'Go / No-Go', '2026-10-23');
     expect(html).toContain('400.4 ms');

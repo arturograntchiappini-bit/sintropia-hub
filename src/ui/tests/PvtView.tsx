@@ -9,6 +9,12 @@ import type { TrialSpec } from '../runtime/sequencer';
 import { type PvtParams } from '../../engine/tests/pvt';
 import { generatePvtSeeded, scorePvt } from '../../engine/backend';
 import type { TestResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{ hint: string }> = {
+  it: { hint: 'BARRA SPAZIATRICE non appena compare il numero — il più veloce possibile' },
+  en: { hint: 'Press the SPACE BAR as soon as the number appears — as fast as you can' },
+};
 
 interface PvtViewProps {
   params: PvtParams;
@@ -63,6 +69,7 @@ function PvtCounter({ running }: { running: boolean }): JSX.Element {
 }
 
 export function PvtView(props: PvtViewProps): JSX.Element {
+  const t = useI18n(TEXT);
   const { params, sessionId, startedAt, seed } = props;
   const practiceStims = generatePvtSeeded(
     { ...params, nTrials: params.practiceTrials },
@@ -91,7 +98,7 @@ export function PvtView(props: PvtViewProps): JSX.Element {
     expectsResponse: () => true,
     evaluate: (_t, key) => key !== null,
     renderStimulus: (_t, show) => <PvtCounter running={show} />,
-    statusHint: 'BARRA SPAZIATRICE non appena compare il numero — il più veloce possibile',
+    statusHint: t.hint,
     score: scorePvt,
   };
 

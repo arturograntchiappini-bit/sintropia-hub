@@ -4,10 +4,12 @@
  * interruzioni (perdita focus) e interruzione volontaria con ripresa.
  * @see docs/architettura.md — sezione "Timing e runtime dei trial"
  */
+import { canonicalResponseKey } from './keys';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createSequencer, type SequencerState, type TrialSpec } from './sequencer';
 import { StimulusStage } from './StimulusStage';
 import { Button } from '../components/Button';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
 import { performanceClock, realScheduler } from '../../engine/clock';
 import type { SummaryMetric, TestId, TestResult, TrialResult } from '../../engine/types';
 
@@ -29,6 +31,8 @@ export interface RtTestPlan {
   testTrials: TrialSpec[];
   timing: RtTiming;
   responseKeys: string[];
+  /** Tasto fisico → tasto canonico, quando la disposizione dipende dalla lingua (Stroop in inglese). */
+  keyAliases?: Readonly<Record<string, string>>;
   expectsResponse: (t: TrialSpec) => boolean;
   evaluate: (t: TrialSpec, key: string | null) => boolean;
   renderStimulus: (trial: TrialSpec, showStimulus: boolean) => ReactNode;
@@ -47,6 +51,53 @@ interface RtTestRunnerProps {
   onAbort: () => void;
 }
 
+const TEXT: Translations<{
+  pauseTitle: string;
+  pauseBody: string;
+  resume: string;
+  exitSave: string;
+  exitDiscard: string;
+  getReady: string;
+  correct: string;
+  incorrect: string;
+  practice: string;
+  test: string;
+  progress: (phase: string, n: number, total: number) => string;
+  skipPractice: string;
+  escHint: string;
+}> = {
+  it: {
+    pauseTitle: 'Test in pausa',
+    pauseBody: 'Puoi riprendere dal punto in cui eri, uscire salvando i dati raccolti finora, oppure uscire senza salvare.',
+    resume: 'Riprendi il test',
+    exitSave: 'Esci ed esporta i dati parziali',
+    exitDiscard: 'Esci senza salvare',
+    getReady: 'Preparati…',
+    correct: 'Corretto',
+    incorrect: 'Errato',
+    practice: 'Pratica',
+    test: 'Test',
+    progress: (phase, n, total) => `${phase} · trial ${n}/${total}`,
+    skipPractice: 'Salta pratica →',
+    escHint: 'Esc per interrompere',
+  },
+  en: {
+    pauseTitle: 'Test paused',
+    pauseBody: 'You can resume where you left off, exit and save the data collected so far, or exit without saving.',
+    resume: 'Resume test',
+    exitSave: 'Exit and export partial data',
+    exitDiscard: 'Exit without saving',
+    getReady: 'Get ready…',
+    correct: 'Correct',
+    incorrect: 'Incorrect',
+    practice: 'Practice',
+    test: 'Test',
+    progress: (phase, n, total) => `${phase} · trial ${n}/${total}`,
+    skipPractice: 'Skip practice →',
+    escHint: 'Press Esc to stop',
+  },
+};
+
 type Stage = 'practice' | 'countdown' | 'test' | 'paused';
 
 const KEY_SPACE = ' ';
@@ -61,6 +112,7 @@ export function RtTestRunner({
   onComplete,
   onAbort,
 }: RtTestRunnerProps): JSX.Element {
+  const t = useI18n(TEXT);
   const [stage, setStage] = useState<Stage>(
     practice && plan.practiceTrials.length > 0 ? 'practice' : 'countdown',
   );
@@ -180,15 +232,15 @@ export function RtTestRunner({
         }
         return;
       }
-      const key = e.key === KEY_SPACE ? KEY_SPACE : e.key.toLowerCase();
-      if (plan.responseKeys.includes(key)) {
+      const key = canonicalResponseKey(e.key === KEY_SPACE ? KEY_SPACE : e.key.toLowerCase(), plan.responseKeys, plan.keyAliases);
+      if (key !== null) {
         if (key === KEY_SPACE) e.preventDefault(); // evita lo scroll di pagina
         seqRef.current?.handleKey(key, performanceClock.now());
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [plan.responseKeys]);
+  }, [plan.responseKeys, plan.keyAliases]);
 
   // Interruzione da perdita di focus/visibilità.
   useEffect(() => {
@@ -220,21 +272,20 @@ export function RtTestRunner({
           className="mx-auto max-w-md rounded-card border border-line bg-surface p-8 text-center"
         >
           <h2 id="rt-pause-title" className="text-lg font-semibold text-ink">
-            Test in pausa
+            {t.pauseTitle}
           </h2>
           <p className="mt-3 text-sm text-muted">
-            Puoi riprendere dal punto in cui eri, uscire salvando i dati raccolti finora, oppure
-            uscire senza salvare.
+            {t.pauseBody}
           </p>
           <div className="mt-6 flex flex-col gap-2">
             <Button autoFocus onClick={() => setStage(pausedFromRef.current)}>
-              Riprendi il test
+              {t.resume}
             </Button>
             <Button variant="secondary" onClick={() => onComplete(buildResult())}>
-              Esci ed esporta i dati parziali
+              {t.exitSave}
             </Button>
             <Button variant="ghost" onClick={onAbort}>
-              Esci senza salvare
+              {t.exitDiscard}
             </Button>
           </div>
         </div>
@@ -247,7 +298,7 @@ export function RtTestRunner({
       <StimulusStage>
         <div className="text-center">
           <div className="text-6xl font-bold text-ink">{countdown}</div>
-          <p className="mt-4 text-sm text-muted">Preparati…</p>
+          <p className="mt-4 text-sm text-muted">{t.getReady}</p>
         </div>
       </StimulusStage>
     );
@@ -271,7 +322,7 @@ export function RtTestRunner({
       <div
         className={`text-3xl font-semibold ${seqState.feedback === 'correct' ? 'text-accent' : 'text-danger'}`}
       >
-        {seqState.feedback === 'correct' ? 'Corretto' : 'Errato'}
+        {seqState.feedback === 'correct' ? t.correct : t.incorrect}
       </div>
     );
   } else if (isFixation) {
@@ -282,7 +333,7 @@ export function RtTestRunner({
     content = null;
   }
 
-  const progress = `${stage === 'practice' ? 'Pratica' : 'Test'} · trial ${Math.min(idx + 1, currentTrials.length)}/${currentTrials.length}`;
+  const progress = t.progress(stage === 'practice' ? t.practice : t.test, Math.min(idx + 1, currentTrials.length), currentTrials.length);
 
   return (
     <StimulusStage
@@ -296,11 +347,11 @@ export function RtTestRunner({
       {stage === 'practice' && (
         <div className="absolute right-6 top-6">
           <Button variant="secondary" onClick={skipPractice}>
-            Salta pratica →
+            {t.skipPractice}
           </Button>
         </div>
       )}
-      <div className="absolute left-6 top-6 text-xs text-muted">Esc per interrompere</div>
+      <div className="absolute left-6 top-6 text-xs text-muted">{t.escHint}</div>
       {content}
     </StimulusStage>
   );

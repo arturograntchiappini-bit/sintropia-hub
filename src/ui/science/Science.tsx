@@ -7,10 +7,76 @@ import { Header } from '../components/Header';
 import { PageHeading } from '../components/PageHeading';
 import { Button } from '../components/Button';
 import { REPOSITORY_URL } from '../components/AuthorCard';
-import { TEST_CATALOG } from '../router';
+import { catalogFor } from '../../i18n/catalog';
+import { useI18n, useLanguage, type Translations } from '../../i18n/I18nProvider';
+import type { Language } from '../../i18n/language';
 import { MarkdownView } from './MarkdownView';
 import { parseMarkdown, type Block } from './markdown';
-import { PAPERS, findPaper, loadPaper, type PaperMeta } from './papers';
+import { PAPERS, PAPER_TITLE_SUFFIX, findPaper, loadPaper, paperText, type PaperMeta } from './papers';
+
+const TEXT: Translations<{
+  groupTests: string;
+  groupMethod: string;
+  outlineLabel: string;
+  outlineTitle: string;
+  citeLabel: string;
+  citeTitle: string;
+  citeLicense: string;
+  citeNote: string;
+  previous: string;
+  next: string;
+  otherPapers: string;
+  kind: { test: string; method: string; reference: string };
+  all: string;
+  loading: string;
+  error: string;
+  eyebrow: string;
+  heading: string;
+  intro: string;
+}> = {
+  it: {
+    groupTests: 'Test',
+    groupMethod: 'Metodo e fonti',
+    outlineLabel: 'Indice del paper',
+    outlineTitle: 'In questo paper',
+    citeLabel: 'Come citare la piattaforma',
+    citeTitle: 'Per citare la piattaforma',
+    citeLicense: 'Software open source, licenza MIT',
+    citeNote: 'Le fonti scientifiche del paradigma vanno citate separatamente: sono elencate in questo paper e nella bibliografia.',
+    previous: '← Precedente',
+    next: 'Successivo →',
+    otherPapers: 'Altri paper',
+    kind: { test: 'Paper scientifico', method: 'Metodo', reference: 'Fonti' },
+    all: '← Tutti i paper',
+    loading: '{t.loading}',
+    error: 'Non riesco a caricare questo paper. Riprova, oppure leggilo nel repository.',
+    eyebrow: 'Fondamenti scientifici',
+    heading: 'Cosa misura ogni test, e perché',
+    intro:
+      'Per ogni test c’è un paper: il paradigma originale, il meccanismo cognitivo, i parametri con la loro origine, le metriche calcolate e i limiti. Le fonti sono citate con il loro DOI. Sono gli stessi file del repository.',
+  },
+  en: {
+    groupTests: 'Tests',
+    groupMethod: 'Method and sources',
+    outlineLabel: 'Paper outline',
+    outlineTitle: 'In this paper',
+    citeLabel: 'How to cite the platform',
+    citeTitle: 'To cite the platform',
+    citeLicense: 'Open-source software, MIT license',
+    citeNote: 'The scientific sources of each paradigm should be cited separately: they are listed in this paper and in the bibliography.',
+    previous: '← Previous',
+    next: 'Next →',
+    otherPapers: 'Other papers',
+    kind: { test: 'Scientific paper', method: 'Method', reference: 'Sources' },
+    all: '← All papers',
+    loading: 'Loading paper…',
+    error: 'Could not load this paper. Try again, or read it in the repository.',
+    eyebrow: 'Scientific foundations',
+    heading: 'What each test measures, and why',
+    intro:
+      'Every test has a paper: the original paradigm, the cognitive mechanism, the parameters and where they come from, the computed metrics and the limits. Sources are cited with their DOI. They are the same files as in the repository.',
+  },
+};
 
 interface ScienceProps {
   /** Paper aperto, oppure null per l'indice. */
@@ -21,18 +87,18 @@ interface ScienceProps {
   backLabel: string;
 }
 
-const REPORT_SUFFIX = / — Riferimenti scientifici$/;
-
-function testsOf(paper: PaperMeta): string {
-  return TEST_CATALOG.filter((t) => paper.testIds.includes(t.id))
+function testsOf(paper: PaperMeta, language: Language): string {
+  return catalogFor(language).filter((t) => paper.testIds.includes(t.id))
     .map((t) => t.title)
     .join(' · ');
 }
 
 function PaperIndex({ onSelectPaper }: { onSelectPaper: (slug: string) => void }): JSX.Element {
+  const t = useI18n(TEXT);
+  const { language } = useLanguage();
   const groups: ReadonlyArray<{ title: string; papers: PaperMeta[] }> = [
-    { title: 'Test', papers: PAPERS.filter((p) => p.kind === 'test') },
-    { title: 'Metodo e fonti', papers: PAPERS.filter((p) => p.kind !== 'test') },
+    { title: t.groupTests, papers: PAPERS.filter((p) => p.kind === 'test') },
+    { title: t.groupMethod, papers: PAPERS.filter((p) => p.kind !== 'test') },
   ];
   return (
     <div className="mt-12 space-y-14">
@@ -49,9 +115,9 @@ function PaperIndex({ onSelectPaper }: { onSelectPaper: (slug: string) => void }
                 >
                   <span className="font-mono text-[11px] tracking-[0.18em] text-muted">{String(index + 1).padStart(2, '0')}</span>
                   <span>
-                    <span className="block font-display text-2xl font-bold uppercase leading-tight tracking-wide text-ink">{paper.title}</span>
-                    {paper.testIds.length > 0 && <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.14em] text-accent-glow">{testsOf(paper)}</span>}
-                    <span className="mt-2 block max-w-2xl text-sm leading-relaxed text-muted">{paper.summary}</span>
+                    <span className="block font-display text-2xl font-bold uppercase leading-tight tracking-wide text-ink">{paperText(paper, language).title}</span>
+                    {paper.testIds.length > 0 && <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.14em] text-accent-glow">{testsOf(paper, language)}</span>}
+                    <span className="mt-2 block max-w-2xl text-sm leading-relaxed text-muted">{paperText(paper, language).summary}</span>
                   </span>
                   <span aria-hidden className="pt-1 font-mono text-sm text-muted">→</span>
                 </button>
@@ -66,27 +132,28 @@ function PaperIndex({ onSelectPaper }: { onSelectPaper: (slug: string) => void }
 
 type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; blocks: Block[] };
 
-function usePaper(slug: string): LoadState {
+function usePaper(slug: string, language: Language): LoadState {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   useEffect(() => {
     let cancelled = false;
     setState({ status: 'loading' });
-    loadPaper(slug)
+    loadPaper(slug, language)
       .then((source) => !cancelled && setState({ status: 'ready', blocks: parseMarkdown(source) }))
       .catch(() => !cancelled && setState({ status: 'error' }));
     window.scrollTo(0, 0);
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, language]);
   return state;
 }
 
 function Outline({ blocks }: { blocks: Block[] }): JSX.Element {
+  const t = useI18n(TEXT);
   const sections = blocks.filter((b): b is Extract<Block, { kind: 'heading' }> => b.kind === 'heading' && b.level === 2);
   return (
-    <nav aria-label="Indice del paper" className="lg:sticky lg:top-8 lg:self-start">
-      <p className="eyebrow">In questo paper</p>
+    <nav aria-label={t.outlineLabel} className="lg:sticky lg:top-8 lg:self-start">
+      <p className="eyebrow">{t.outlineTitle}</p>
       <ol className="mt-4 space-y-1 border-l border-line">
         {sections.map((section) => (
           <li key={section.id}>
@@ -104,40 +171,43 @@ function Outline({ blocks }: { blocks: Block[] }): JSX.Element {
 }
 
 function CiteBox(): JSX.Element {
+  const t = useI18n(TEXT);
   return (
-    <aside aria-label="Come citare la piattaforma" className="mt-16 border border-line bg-surface px-6 py-5">
-      <p className="eyebrow">Per citare la piattaforma</p>
+    <aside aria-label={t.citeLabel} className="mt-16 border border-line bg-surface px-6 py-5">
+      <p className="eyebrow">{t.citeTitle}</p>
       <p className="mt-3 text-sm leading-relaxed text-ink">
-        Grant Chiappini, A. (2026). <em>Sintropia - Cognitive tests Hub</em> [Software open source, licenza MIT].{' '}
+        Grant Chiappini, A. (2026). <em>Sintropia - Cognitive tests Hub</em> [{t.citeLicense}].{' '}
         <a href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer" className="text-accent-glow underline underline-offset-4">
           {REPOSITORY_URL}
         </a>
       </p>
       <p className="mt-3 text-xs leading-relaxed text-muted">
-        Le fonti scientifiche del paradigma vanno citate separatamente: sono elencate in questo paper e nella bibliografia.
+        {t.citeNote}
       </p>
     </aside>
   );
 }
 
 function PaperPager({ paper, onSelectPaper }: { paper: PaperMeta; onSelectPaper: (slug: string) => void }): JSX.Element {
+  const t = useI18n(TEXT);
+  const { language } = useLanguage();
   const index = PAPERS.findIndex((p) => p.slug === paper.slug);
   const previous = PAPERS[index - 1];
   const next = PAPERS[index + 1];
   return (
-    <nav aria-label="Altri paper" className="mt-10 grid gap-3 sm:grid-cols-2">
+    <nav aria-label={t.otherPapers} className="mt-10 grid gap-3 sm:grid-cols-2">
       {previous ? (
         <button type="button" onClick={() => onSelectPaper(previous.slug)} className="test-row border border-line px-5 py-4 text-left">
-          <span className="eyebrow block">← Precedente</span>
-          <span className="mt-1 block font-display text-xl font-bold uppercase text-ink">{previous.title}</span>
+          <span className="eyebrow block">{t.previous}</span>
+          <span className="mt-1 block font-display text-xl font-bold uppercase text-ink">{paperText(previous, language).title}</span>
         </button>
       ) : (
         <span />
       )}
       {next && (
         <button type="button" onClick={() => onSelectPaper(next.slug)} className="test-row border border-line px-5 py-4 text-left sm:text-right">
-          <span className="eyebrow block">Successivo →</span>
-          <span className="mt-1 block font-display text-xl font-bold uppercase text-ink">{next.title}</span>
+          <span className="eyebrow block">{t.next}</span>
+          <span className="mt-1 block font-display text-xl font-bold uppercase text-ink">{paperText(next, language).title}</span>
         </button>
       )}
     </nav>
@@ -153,23 +223,25 @@ interface PaperReaderProps {
 }
 
 function PaperReader({ paper, onSelectPaper, onIndex, onBack, backLabel }: PaperReaderProps): JSX.Element {
-  const state = usePaper(paper.slug);
+  const t = useI18n(TEXT);
+  const { language } = useLanguage();
+  const state = usePaper(paper.slug, language);
   const body = useMemo(
     () => (state.status === 'ready' ? state.blocks.filter((b, i) => !(i === 0 && b.kind === 'heading' && b.level === 1)) : []),
     [state],
   );
   const heading = state.status === 'ready' ? state.blocks.find((b) => b.kind === 'heading' && b.level === 1) : undefined;
-  const title = heading?.kind === 'heading' ? heading.text.replace(REPORT_SUFFIX, '') : paper.title;
+  const title = heading?.kind === 'heading' ? heading.text.replace(PAPER_TITLE_SUFFIX, '') : paperText(paper, language).title;
 
   return (
     <div>
       <PageHeading
-        eyebrow={paper.kind === 'test' ? 'Paper scientifico' : paper.kind === 'method' ? 'Metodo' : 'Fonti'}
+        eyebrow={t.kind[paper.kind]}
         title={title}
         actions={
           <>
             <Button variant="secondary" onClick={onIndex}>
-              ← Tutti i paper
+              {t.all}
             </Button>
             <Button variant="ghost" onClick={onBack}>
               {backLabel}
@@ -177,12 +249,12 @@ function PaperReader({ paper, onSelectPaper, onIndex, onBack, backLabel }: Paper
           </>
         }
       />
-      {paper.testIds.length > 0 && <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-accent-glow">{testsOf(paper)}</p>}
+      {paper.testIds.length > 0 && <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-accent-glow">{testsOf(paper, language)}</p>}
 
-      {state.status === 'loading' && <p role="status" className="mt-12 text-muted">Caricamento del paper…</p>}
+      {state.status === 'loading' && <p role="status" className="mt-12 text-muted">{t.loading}</p>}
       {state.status === 'error' && (
         <p role="alert" className="mt-12 text-danger">
-          Non riesco a caricare questo paper. Riprova, oppure leggilo nel repository.
+          {t.error}
         </p>
       )}
       {state.status === 'ready' && (
@@ -200,6 +272,7 @@ function PaperReader({ paper, onSelectPaper, onIndex, onBack, backLabel }: Paper
 }
 
 export function Science({ slug, onSelectPaper, onBack, backLabel }: ScienceProps): JSX.Element {
+  const t = useI18n(TEXT);
   const paper = slug ? findPaper(slug) : undefined;
   return (
     <div className="min-h-full bg-paper">
@@ -210,16 +283,15 @@ export function Science({ slug, onSelectPaper, onBack, backLabel }: ScienceProps
         ) : (
           <>
             <PageHeading
-              eyebrow="Fondamenti scientifici"
-              title="Cosa misura ogni test, e perché"
+              eyebrow={t.eyebrow}
+              title={t.heading}
               actions={
                 <Button variant="secondary" onClick={onBack}>
                   ← {backLabel}
                 </Button>
               }
             >
-              Per ogni test c’è un paper: il paradigma originale, il meccanismo cognitivo, i parametri con la loro origine, le
-              metriche calcolate e i limiti. Le fonti sono citate con il loro DOI. Sono gli stessi file del repository.
+              {t.intro}
             </PageHeading>
             <PaperIndex onSelectPaper={onSelectPaper} />
           </>

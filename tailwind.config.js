@@ -19,6 +19,7 @@ export default {
         line: token('line'), // bordi
         muted: token('muted'), // testo secondario
         danger: token('danger'), // errori
+        live: token('live'), // stato attivo (lucina GitHub)
         sheet: '#E8EBF0', // pannello chiaro ("carta") della Home
         'sheet-ink': '#0A0E1A',
         'sheet-muted': '#4B5565',

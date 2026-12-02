@@ -6,9 +6,33 @@
 import { useState } from 'react';
 import { DEFAULTS } from '../../config/defaults';
 import { paramSectionFor } from '../params/paramFields';
-import { TEST_CATALOG } from '../router';
+import { catalogFor, testMeta } from '../../i18n/catalog';
+import { useI18n, useLanguage, type Translations } from '../../i18n/I18nProvider';
 import type { BatteryItem } from '../../engine/session/model';
 import type { TestId } from '../../engine/types';
+
+const TEXT: Translations<{ add: string; empty: string; up: string; down: string; close: string; settings: string; remove: string; practice: string }> = {
+  it: {
+    add: 'Aggiungi:',
+    empty: 'Nessun test in questa batteria: aggiungine almeno uno.',
+    up: 'Sposta su',
+    down: 'Sposta giù',
+    close: 'Chiudi',
+    settings: 'Impostazioni',
+    remove: 'Rimuovi test',
+    practice: 'Includi pratica',
+  },
+  en: {
+    add: 'Add:',
+    empty: 'No tests in this battery: add at least one.',
+    up: 'Move up',
+    down: 'Move down',
+    close: 'Close',
+    settings: 'Settings',
+    remove: 'Remove test',
+    practice: 'Include practice',
+  },
+};
 
 interface BatteryEditorProps {
   battery: BatteryItem[];
@@ -19,11 +43,9 @@ function defaultParamsFor(testId: TestId): Record<string, unknown> {
   return JSON.parse(JSON.stringify(DEFAULTS[testId])) as Record<string, unknown>;
 }
 
-function testTitle(testId: TestId): string {
-  return TEST_CATALOG.find((t) => t.id === testId)?.title ?? testId;
-}
-
 export function BatteryEditor({ battery, onChange }: BatteryEditorProps): JSX.Element {
+  const t = useI18n(TEXT);
+  const { language } = useLanguage();
   const [expanded, setExpanded] = useState<number | null>(null);
 
   function addTest(testId: TestId): void {
@@ -56,44 +78,44 @@ export function BatteryEditor({ battery, onChange }: BatteryEditorProps): JSX.El
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] uppercase tracking-wide text-muted">Aggiungi:</span>
-        {TEST_CATALOG.map((t) => (
+        <span className="text-[11px] uppercase tracking-wide text-muted">{t.add}</span>
+        {catalogFor(language).map((meta) => (
           <button
-            key={t.id}
-            onClick={() => addTest(t.id)}
+            key={meta.id}
+            onClick={() => addTest(meta.id)}
             className="rounded-full border border-line px-2 py-0.5 text-[11px] text-ink transition-colors hover:border-accent hover:bg-accent-soft"
           >
-            + {t.title}
+            + {meta.title}
           </button>
         ))}
       </div>
 
       {battery.length === 0 && (
-        <p className="text-xs text-muted">Nessun test in questa batteria: aggiungine almeno uno.</p>
+        <p className="text-xs text-muted">{t.empty}</p>
       )}
 
       <ol className="space-y-1.5">
         {battery.map((item, i) => {
-          const section = paramSectionFor(item.testId);
+          const section = paramSectionFor(item.testId, language);
           const params = item.params as Record<string, number>;
           const isOpen = expanded === i;
           return (
             <li key={i} className="rounded-card border border-line p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-ink">
-                  {i + 1}. {testTitle(item.testId)}
+                  {i + 1}. {testMeta(item.testId, language).title}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => move(i, -1)}
-                    aria-label="Sposta su"
+                    aria-label={t.up}
                     className="rounded border border-line px-2 py-0.5 text-xs text-muted hover:border-accent"
                   >
                     ↑
                   </button>
                   <button
                     onClick={() => move(i, 1)}
-                    aria-label="Sposta giù"
+                    aria-label={t.down}
                     className="rounded border border-line px-2 py-0.5 text-xs text-muted hover:border-accent"
                   >
                     ↓
@@ -102,11 +124,11 @@ export function BatteryEditor({ battery, onChange }: BatteryEditorProps): JSX.El
                     onClick={() => setExpanded(isOpen ? null : i)}
                     className="rounded border border-line px-2 py-0.5 text-xs text-muted hover:border-accent"
                   >
-                    {isOpen ? 'Chiudi' : 'Impostazioni'}
+                    {isOpen ? t.close : t.settings}
                   </button>
                   <button
                     onClick={() => removeAt(i)}
-                    aria-label="Rimuovi test"
+                    aria-label={t.remove}
                     className="rounded border border-line px-2 py-0.5 text-xs text-danger hover:border-danger"
                   >
                     ✕
@@ -120,7 +142,7 @@ export function BatteryEditor({ battery, onChange }: BatteryEditorProps): JSX.El
                   checked={item.practice}
                   onChange={(e) => setPractice(i, e.target.checked)}
                 />
-                Includi pratica
+                {t.practice}
               </label>
 
               {isOpen && section && (

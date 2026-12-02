@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { SessionBuilder, validateTemplate } from './SessionBuilder';
+import { I18nProvider } from '../../i18n/I18nProvider';
 import type { SessionTemplate } from '../../engine/session/model';
 
 function tpl(overrides: Partial<SessionTemplate> = {}): SessionTemplate {
@@ -43,5 +44,17 @@ describe('SessionBuilder', () => {
   it('in modifica precarica il nome del modello', () => {
     render(<SessionBuilder initial={tpl({ name: 'Esistente' })} onSave={vi.fn()} onBack={vi.fn()} />);
     expect(screen.getByDisplayValue('Esistente')).toBeInTheDocument();
+  });
+
+  it('in inglese traduce interfaccia e validazione', () => {
+    expect(validateTemplate(tpl({ name: ' ' }), 'en')).toBe('Give the session a name.');
+    render(
+      <I18nProvider initial="en">
+        <SessionBuilder initial={null} onSave={vi.fn()} onBack={vi.fn()} />
+      </I18nProvider>,
+    );
+    expect(screen.getByText('Session builder')).toBeInTheDocument();
+    expect(screen.getByText('+ Add phase')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Phase 1')).toBeInTheDocument();
   });
 });

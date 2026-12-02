@@ -6,6 +6,7 @@ import {
   demoFrameAt,
   formatClock,
   phaseAtMinute,
+  phaseLabel,
   staticDemoFrame,
 } from './demoTimeline';
 
@@ -46,5 +47,11 @@ describe('demoTimeline', () => {
   it('should_format_clocks_as_minutes_and_seconds', () => {
     expect(formatClock(0)).toBe('00:00');
     expect(formatClock(605)).toBe('10:05');
+  });
+
+  it('should_translate_phase_names_only_for_english', () => {
+    expect(phaseLabel('Esposizione', 'en')).toBe('Exposure');
+    expect(phaseLabel('Recupero', 'en')).toBe('Recovery');
+    expect(phaseLabel('Esposizione', 'it')).toBe('Esposizione');
   });
 });

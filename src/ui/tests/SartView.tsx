@@ -8,6 +8,12 @@ import type { TrialSpec } from '../runtime/sequencer';
 import { SART_FONT_SIZES_PX, type SartParams, type SartStimulus } from '../../engine/tests/sart';
 import { generateSartSeeded, scoreSart } from '../../engine/backend';
 import type { TestResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{ digit: (d: number) => string; hint: (target: number) => string }> = {
+  it: { digit: (d) => `Cifra ${d}`, hint: (target) => `BARRA SPAZIATRICE a ogni cifra; non premere sul ${target}` },
+  en: { digit: (d) => `Digit ${d}`, hint: (target) => `SPACE BAR for every digit; do not press for ${target}` },
+};
 
 interface SartViewProps {
   params: SartParams;
@@ -37,6 +43,7 @@ function Mask(): JSX.Element {
 }
 
 export function SartView(props: SartViewProps): JSX.Element {
+  const t = useI18n(TEXT);
   const { params, sessionId, startedAt, seed } = props;
   const spec = toSpec(params.targetDigit);
   const practice = generateSartSeeded({ ...params, nTrials: params.practiceTrials }, seed + 1).map(spec);
@@ -59,8 +66,8 @@ export function SartView(props: SartViewProps): JSX.Element {
     responseKeys: [' '],
     expectsResponse: (t) => t.condition === 'go',
     evaluate: (t, key) => (t.condition === 'go' ? key !== null : key === null),
-    renderStimulus: (t, show) => {
-      const { digit, sizeIndex } = t.data as SartStimulus;
+    renderStimulus: (trial, show) => {
+      const { digit, sizeIndex } = trial.data as SartStimulus;
       return (
         <div className="flex items-center justify-center" style={{ width: STAGE_BOX_PX, height: STAGE_BOX_PX }}>
           {show ? (
@@ -68,7 +75,7 @@ export function SartView(props: SartViewProps): JSX.Element {
               className="font-sans font-semibold leading-none text-ink"
               style={{ fontSize: SART_FONT_SIZES_PX[sizeIndex] }}
               role="img"
-              aria-label={`Cifra ${digit}`}
+              aria-label={t.digit(digit)}
             >
               {digit}
             </span>
@@ -78,7 +85,7 @@ export function SartView(props: SartViewProps): JSX.Element {
         </div>
       );
     },
-    statusHint: `BARRA SPAZIATRICE a ogni cifra; non premere sul ${params.targetDigit}`,
+    statusHint: t.hint(params.targetDigit),
     score: scoreSart,
   };
 

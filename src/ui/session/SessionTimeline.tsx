@@ -5,7 +5,28 @@
  * @see docs/superpowers/specs/2026-07-07-feature-sessione-design.md
  */
 import { useRef } from 'react';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
 import { phaseSpans, sessionTotalMs, type SessionTemplate } from '../../engine/session/model';
+
+const TEXT: Translations<{
+  needDuration: string;
+  pinAt: (time: string) => string;
+  hint: (snap: string) => string;
+  min: string;
+}> = {
+  it: {
+    needDuration: 'Imposta una durata totale per vedere la linea temporale.',
+    pinAt: (time) => `Pin a ${time}`,
+    hint: (snap) => `clicca sul vuoto per aggiungere · trascina i pin (aggancio ${snap})`,
+    min: 'min',
+  },
+  en: {
+    needDuration: 'Set a total duration to see the timeline.',
+    pinAt: (time) => `Pin at ${time}`,
+    hint: (snap) => `click an empty spot to add · drag pins (snap ${snap})`,
+    min: 'min',
+  },
+};
 
 interface SessionTimelineProps {
   template: SessionTemplate;
@@ -40,6 +61,7 @@ export function SessionTimeline({
   onMovePin,
   onAddPinAt,
 }: SessionTimelineProps): JSX.Element {
+  const t = useI18n(TEXT);
   const trackRef = useRef<HTMLDivElement>(null);
   // Ref (non state): il gating del drag dev'essere sincrono tra pointerdown e i
   // pointermove che seguono nello stesso tick.
@@ -48,7 +70,7 @@ export function SessionTimeline({
 
   const total = sessionTotalMs(template);
   if (total <= 0) {
-    return <p className="text-sm text-muted">Imposta una durata totale per vedere la linea temporale.</p>;
+    return <p className="text-sm text-muted">{t.needDuration}</p>;
   }
   const spans = phaseSpans(template);
   const pct = (ms: number): number => Math.max(0, Math.min(100, (ms / total) * 100));
@@ -162,7 +184,7 @@ export function SessionTimeline({
                     const loc = locate(pin.id);
                     if (loc) onSelectPin?.(loc[0], loc[1]);
                   }}
-                  aria-label={`Pin a ${fmt(pin.offsetMs)}`}
+                  aria-label={t.pinAt(fmt(pin.offsetMs))}
                   className={`absolute -left-2 top-1 flex h-4 w-4 items-center justify-center rounded-full border bg-paper ${
                     selected ? 'border-accent ring-2 ring-accent/40' : 'border-accent/70'
                   } ${editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'}`}
@@ -185,7 +207,7 @@ export function SessionTimeline({
         <span>0:00</span>
         {editable && (
           <span className="text-muted">
-            clicca sul vuoto per aggiungere · trascina i pin (aggancio {snap >= 60_000 ? `${snap / 60_000} min` : `${snap / 1000} s`})
+            {t.hint(snap >= 60_000 ? `${snap / 60_000} min` : `${snap / 1000} s`)}
           </span>
         )}
         <span>{fmt(total)}</span>

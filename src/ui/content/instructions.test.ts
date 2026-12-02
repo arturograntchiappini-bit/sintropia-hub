@@ -35,3 +35,24 @@ describe('instructionsFor', () => {
     expect(instructionsFor('sart', { targetDigit: 5 }).keyHints[1]).toBe('Nessun tasto = 5');
   });
 });
+
+describe('istruzioni in inglese', () => {
+  it('lo Stroop usa parole e tasti inglesi', () => {
+    expect(instructionsFor('stroop1', undefined, 'en').keyHints).toEqual(['R = RED', 'G = GREEN', 'B = BLUE', 'Y = YELLOW']);
+    expect(instructionsFor('stroop1').keyHints).toEqual(['R = ROSSO', 'V = VERDE', 'B = BLU', 'G = GIALLO']);
+  });
+
+  it('N-Back e SART seguono i parametri', () => {
+    expect(nBackInstruction(3, 'en').keyHints[0]).toContain('3 steps back');
+    expect(nBackInstruction(1, 'en').paragraphs[1]).toContain('ONE position back');
+    expect(instructionsFor('nback', { n: 3 }, 'en').title).toBe('N-Back (3-back)');
+    expect(sartInstruction(7, 'en').paragraphs[1]).toContain('EXCEPT 7');
+    expect(instructionsFor('sart', { targetDigit: 5 }, 'en').keyHints[1]).toBe('No key = 5');
+  });
+
+  it('ogni test ha un testo inglese diverso da quello italiano', () => {
+    for (const id of Object.keys(INSTRUCTIONS) as (keyof typeof INSTRUCTIONS)[]) {
+      expect(instructionsFor(id, undefined, 'en').paragraphs).not.toEqual(INSTRUCTIONS[id].paragraphs);
+    }
+  });
+});

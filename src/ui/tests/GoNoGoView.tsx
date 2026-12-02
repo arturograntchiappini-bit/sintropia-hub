@@ -8,6 +8,12 @@ import { type GoNoGoParams, type GoNoGoStimulus } from '../../engine/tests/gonog
 import { generateGoNoGoSeeded, scoreGoNoGo } from '../../engine/backend';
 import { STIMULUS_COLORS } from '../theme';
 import type { TestResult } from '../../engine/types';
+import { useI18n, type Translations } from '../../i18n/I18nProvider';
+
+const TEXT: Translations<{ hint: string }> = {
+  it: { hint: 'BARRA SPAZIATRICE sul cerchio verde; non premere sul rosso' },
+  en: { hint: 'SPACE BAR for the green circle; do not press for the red one' },
+};
 
 interface GoNoGoViewProps {
   params: GoNoGoParams;
@@ -25,6 +31,7 @@ function toSpec(s: GoNoGoStimulus): TrialSpec {
 }
 
 export function GoNoGoView(props: GoNoGoViewProps): JSX.Element {
+  const t = useI18n(TEXT);
   const { params, sessionId, startedAt, seed } = props;
   const practice = generateGoNoGoSeeded({ ...params, nTrials: params.practiceTrials }, seed + 1).map(
     toSpec,
@@ -54,7 +61,7 @@ export function GoNoGoView(props: GoNoGoViewProps): JSX.Element {
       const color = s.kind === 'go' ? STIMULUS_COLORS.go : STIMULUS_COLORS.nogo;
       return <span className="block h-40 w-40 rounded-full" style={{ backgroundColor: color }} />;
     },
-    statusHint: 'BARRA SPAZIATRICE sul cerchio verde; non premere sul rosso',
+    statusHint: t.hint,
     score: scoreGoNoGo,
   };
 

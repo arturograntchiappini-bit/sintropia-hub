@@ -8,7 +8,9 @@ import { TestIndex } from '../home/TestIndex';
 import { focusFor } from '../home/testFocus';
 import { useReveal } from '../home/useReveal';
 import { REPOSITORY_URL } from '../components/AuthorCard';
-import { TEST_CATALOG, type TestMeta } from '../router';
+import type { TestMeta } from '../router';
+import { catalogFor } from '../../i18n/catalog';
+import { useI18n, useLanguage, type Translations } from '../../i18n/I18nProvider';
 import { countWord } from '../home/countWord';
 import type { TestId } from '../../engine/types';
 
@@ -21,14 +23,46 @@ interface HomeProps {
 
 const NO_REGIONS: readonly number[] = [];
 
+const TEXT: Translations<{
+  skip: string;
+  catalog: string;
+  title: (count: string) => string;
+  titleRest: string;
+  hint: string;
+  footer: string;
+  repo: string;
+}> = {
+  it: {
+    skip: 'Vai ai test',
+    catalog: '02 / 05 — Catalogo',
+    title: (count) => `${count} test.`,
+    titleRest: 'Una mappa',
+    hint: 'Passa su un test: la regione cerebrale coinvolta si accende. Mappatura indicativa a scopo illustrativo, non una localizzazione anatomica.',
+    footer: 'Sintropia — Cognitive tests Hub · sviluppata per il laboratorio CIRIAF COLAB/NEXTROOM ·',
+    repo: 'Codice open source (licenza MIT)',
+  },
+  en: {
+    skip: 'Skip to the tests',
+    catalog: '02 / 05 — Catalog',
+    title: (count) => `${count} tests.`,
+    titleRest: 'One map',
+    hint: 'Hover a test and the brain region it engages lights up. The mapping is indicative and illustrative, not an anatomical localization.',
+    footer: 'Sintropia — Cognitive tests Hub · developed for the CIRIAF COLAB/NEXTROOM laboratory ·',
+    repo: 'Open source code (MIT license)',
+  },
+};
+
 /** Schermata iniziale: scena 3D a tutto schermo, indice dei test che accende il cervello, sessione e open source. */
 export function Home({ onSelectTest, onOpenSettings, onOpenSession, onOpenScience }: HomeProps): JSX.Element {
+  const t = useI18n(TEXT);
+  const { language } = useLanguage();
+  const catalog = useMemo(() => catalogFor(language), [language]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<TestMeta | null>(null);
-  const regions = useMemo(() => (focused ? focusFor(focused.id).regions : NO_REGIONS), [focused]);
+  const regions = useMemo(() => (focused ? focusFor(focused.id, language).regions : NO_REGIONS), [focused, language]);
   const heroFocus = useMemo(
-    () => (focused ? { testTitle: focused.title, focus: focusFor(focused.id) } : null),
-    [focused],
+    () => (focused ? { testTitle: focused.title, focus: focusFor(focused.id, language) } : null),
+    [focused, language],
   );
   const onFocusChange = useCallback((meta: TestMeta | null) => setFocused(meta), []);
   useReveal(rootRef);
@@ -39,7 +73,7 @@ export function Home({ onSelectTest, onOpenSettings, onOpenSession, onOpenScienc
         href="#test"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:px-4 focus:py-2 focus:text-paper"
       >
-        Vai ai test
+        {t.skip}
       </a>
       <BrainStage regions={regions} />
       <div className="grain" aria-hidden />
@@ -50,13 +84,12 @@ export function Home({ onSelectTest, onOpenSettings, onOpenSession, onOpenScienc
         <section id="test" aria-labelledby="tests-title" className="relative px-6 py-24 sm:px-10 sm:py-32">
           <div className="mx-auto grid max-w-[1200px] gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="lg:sticky lg:top-24 lg:self-start">
-              <p className="reveal font-mono text-[11px] uppercase tracking-[0.28em] text-muted">02 / 05 — Catalogo</p>
+              <p className="reveal font-mono text-[11px] uppercase tracking-[0.28em] text-muted">{t.catalog}</p>
               <h2 id="tests-title" className="reveal mt-5 font-display text-[clamp(3.4rem,8vw,6.5rem)] font-extrabold uppercase leading-[0.86]">
-                {countWord(TEST_CATALOG.length)} test.<br />Una mappa<span className="text-accent">.</span>
+                {t.title(countWord(catalog.length, language))}<br />{t.titleRest}<span className="text-accent">.</span>
               </h2>
               <p className="reveal mt-6 max-w-sm text-sm leading-relaxed text-muted">
-                Passa su un test: la regione cerebrale coinvolta si accende. Mappatura indicativa a scopo illustrativo,
-                non una localizzazione anatomica.
+                {t.hint}
               </p>
               <div data-brain-anchor="index" className="mt-8 hidden h-[min(34svh,20rem)] w-full lg:block" />
             </div>
@@ -76,14 +109,14 @@ export function Home({ onSelectTest, onOpenSettings, onOpenSession, onOpenScienc
 
       <footer className="relative z-10 bg-paper px-6 pb-10 sm:px-10">
         <p className="mx-auto max-w-[1200px] border-t border-line pt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-          Sintropia — Cognitive tests Hub · sviluppata per il laboratorio CIRIAF COLAB/NEXTROOM ·{' '}
+          {t.footer}{' '}
           <a
             href={REPOSITORY_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-block py-3.5 text-ink underline underline-offset-4 hover:text-accent-glow"
           >
-            Codice open source (licenza MIT)
+            {t.repo}
           </a>
         </p>
       </footer>

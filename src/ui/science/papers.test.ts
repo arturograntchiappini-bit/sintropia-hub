@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { TEST_CATALOG } from '../router';
-import { PAPERS, availableSlugs, loadPaper, paperForTest } from './papers';
+import { PAPERS, availableSlugs, loadPaper, paperForTest, paperText } from './papers';
 import { collectLinks, parseMarkdown } from './markdown';
 
 describe('registro dei paper', () => {
@@ -16,6 +16,19 @@ describe('registro dei paper', () => {
 
   it('rifiuta uno slug sconosciuto', async () => {
     await expect(loadPaper('inesistente')).rejects.toThrow(/non trovato/);
+  });
+});
+
+describe('paper in inglese', () => {
+  it('ogni paper si carica in inglese e inizia con un H1', async () => {
+    expect(availableSlugs('en').sort()).toEqual(PAPERS.map((p) => p.slug).sort());
+    for (const { slug } of PAPERS) {
+      const blocks = parseMarkdown(await loadPaper(slug, 'en'));
+      expect(blocks[0], slug).toMatchObject({ kind: 'heading', level: 1 });
+    }
+  });
+  it('ogni paper ha titolo e sintesi inglesi', () => {
+    for (const paper of PAPERS) expect(paperText(paper, 'en').summary, paper.slug).not.toBe(paper.summary);
   });
 });
 

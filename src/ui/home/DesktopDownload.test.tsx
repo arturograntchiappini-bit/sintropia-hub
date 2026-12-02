@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { I18nProvider } from '../../i18n/I18nProvider';
 import { DesktopDownload, INSTALLER_URL, INSTALL_COMMANDS } from './DesktopDownload';
 
 describe('DesktopDownload', () => {
@@ -15,5 +16,11 @@ describe('DesktopDownload', () => {
       expect(screen.getByText(command)).toBeInTheDocument();
       expect(command).not.toMatch(/http:\/\//);
     }
+  });
+
+  it('should_render_in_english', () => {
+    render(<I18nProvider initial="en"><DesktopDownload /></I18nProvider>);
+    expect(screen.getByRole('link', { name: 'Download the installer' })).toHaveAttribute('href', INSTALLER_URL);
+    expect(screen.getByText('Windows app')).toBeInTheDocument();
   });
 });
