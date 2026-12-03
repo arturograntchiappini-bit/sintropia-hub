@@ -143,19 +143,24 @@ impl SintropiaApp {
     }
 
     fn settings_section(&mut self, ui: &mut Ui, section: &SectionDesc, card: f32, height: f32) {
+        // La scheda sta in una riga orizzontale: senza `vertical` titolo, campi e pulsante finirebbero affiancati.
         theme::card_frame().show(ui, |ui| {
-            ui.set_width(card - CARD_PADDING);
-            ui.set_min_height(height);
-            ui.label(RichText::new(section.title(self.lang)).size(17.0));
-            ui.add_space(space::S);
-            for field in section.fields {
-                self.param_row(ui, section.test_key, field);
-            }
-            ui.add_space(space::XS);
-            if widgets::ghost_button(ui, self.lang.pick("Ripristina", "Reset")).clicked() {
-                self.settings.reset(section.test_key);
-                self.settings_dirty = true;
-            }
+            ui.vertical(|ui| {
+                ui.set_width(card - CARD_PADDING);
+                ui.set_min_height(height);
+                ui.add(
+                    egui::Label::new(RichText::new(section.title(self.lang)).size(17.0)).truncate(),
+                );
+                ui.add_space(space::S);
+                for field in section.fields {
+                    self.param_row(ui, section.test_key, field);
+                }
+                ui.add_space(space::XS);
+                if widgets::ghost_button(ui, self.lang.pick("Ripristina", "Reset")).clicked() {
+                    self.settings.reset(section.test_key);
+                    self.settings_dirty = true;
+                }
+            });
         });
     }
 
@@ -169,22 +174,30 @@ impl SintropiaApp {
             .unit(self.lang)
             .map(|u| format!(" {u}"))
             .unwrap_or_default();
+        let label = field.label(self.lang);
+        // Prima il valore a destra, poi l'etichetta nello spazio che resta (troncata, completa nel suggerimento).
+        let row = egui::vec2(ui.available_width(), FIELD_ROW_HEIGHT - space::XS);
         let changed = ui
-            .horizontal(|ui| {
-                ui.set_min_height(FIELD_ROW_HEIGHT - space::XS);
-                ui.add(egui::Label::new(field.label(self.lang)).truncate());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            .allocate_ui_with_layout(
+                row,
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
                     let drag = egui::DragValue::new(&mut value)
                         .range(field.min..=field.max)
                         .speed(field.step)
                         .fixed_decimals(decimals)
                         .suffix(suffix);
-                    ui.add_sized([VALUE_WIDTH, theme::CONTROL_HEIGHT - 8.0], drag)
+                    let changed = ui
+                        .add_sized([VALUE_WIDTH, theme::CONTROL_HEIGHT - 8.0], drag)
                         .on_hover_text(range_text(field, self.lang))
-                        .changed()
-                })
-                .inner
-            })
+                        .changed();
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.add(egui::Label::new(label).truncate())
+                            .on_hover_text(label);
+                    });
+                    changed
+                },
+            )
             .inner;
         if changed {
             self.settings.set(test_key, field.key, value);

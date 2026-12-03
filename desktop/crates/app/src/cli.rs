@@ -27,6 +27,8 @@ pub struct CliArgs {
     pub demo_results: bool,
     /// Lingua solo per questa esecuzione (non viene salvata nelle impostazioni).
     pub lang: Option<Lang>,
+    /// Salva una cattura della finestra (PPM) e chiude l'app.
+    pub screenshot: Option<std::path::PathBuf>,
 }
 
 fn parse_screen(value: &str) -> Result<ScreenArg, String> {
@@ -84,6 +86,7 @@ impl CliArgs {
                 "--test" => cli.test = Some(parse_test(&value()?)?),
                 "--size" => cli.size = Some(parse_size(&value()?)?),
                 "--lang" => cli.lang = Some(parse_lang(&value()?)?),
+                "--screenshot" => cli.screenshot = Some(value()?.into()),
                 "--no-practice" => cli.no_practice = true,
                 "--demo-results" => cli.demo_results = true,
                 other => return Err(format!("opzione sconosciuta: {other}")),

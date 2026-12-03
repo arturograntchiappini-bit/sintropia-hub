@@ -169,7 +169,7 @@ fn paint_button(ui: &Ui, response: &Response, galley: Arc<Galley>, kind: ButtonK
 pub fn button(ui: &mut Ui, kind: ButtonKind, label: &str) -> Response {
     let galley = button_galley(ui, label, theme::LABEL_SIZE + 1.0);
     let padding = if matches!(kind, ButtonKind::Tab(_)) {
-        14.0
+        10.0
     } else {
         20.0
     };
@@ -271,7 +271,12 @@ pub fn language_selector(ui: &mut Ui, current: Lang) -> Option<Lang> {
     let mut chosen = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        for lang in Lang::ALL {
+        // In un layout da destra a sinistra (header) si aggiungono al contrario, così si legge sempre «IT EN».
+        let mut order = Lang::ALL;
+        if ui.layout().main_dir() == egui::Direction::RightToLeft {
+            order.reverse();
+        }
+        for lang in order {
             let response = button(
                 ui,
                 ButtonKind::Tab(lang == current),
@@ -287,8 +292,13 @@ pub fn language_selector(ui: &mut Ui, current: Lang) -> Option<Lang> {
 }
 
 /// Pulsante «Vedi su GitHub» con la lucina verde (progetto attivo), come l'header del web.
-pub fn github_button(ui: &mut Ui, lang: Lang) -> Response {
-    let label = lang.pick("Vedi su GitHub", "View on GitHub");
+/// Con `full` falso (finestra stretta) l'etichetta si riduce a «GitHub».
+pub fn github_button(ui: &mut Ui, lang: Lang, full: bool) -> Response {
+    let label = if full {
+        lang.pick("Vedi su GitHub", "View on GitHub")
+    } else {
+        "GitHub"
+    };
     let response = button(ui, ButtonKind::Secondary, label).on_hover_text(lang.pick(
         "Apre il repository nel browser",
         "Opens the repository in the browser",

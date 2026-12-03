@@ -22,6 +22,7 @@ use sintropia_core::session::{
 use sintropia_core::{TestId, TestResult};
 
 use crate::runner::{RunnerStatus, TestRunner};
+use crate::ui::widgets::{self, ButtonKind};
 use crate::views_custom::{numbers_to_params, RunnerSpec};
 use crate::{data, storage, theme};
 
@@ -663,9 +664,7 @@ impl SessionScreen {
 // ───────────────────────── Elementi grafici ─────────────────────────
 
 fn page_title(ui: &mut egui::Ui, eyebrow: &str, title: &str) {
-    ui.label(theme::eyebrow(eyebrow));
-    ui.label(theme::display_text(title, 38.0, theme::INK, 2.5));
-    ui.add_space(10.0);
+    widgets::page_header(ui, eyebrow, title, "");
 }
 
 fn muted(text: &str) -> RichText {
@@ -703,18 +702,44 @@ fn column<R>(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui) -> R
     .inner
 }
 
+/// Pulsanti della casa (`ui::widgets`): stesso aspetto e stessa altezza minima del resto dell'app.
 fn primary_button(ui: &mut egui::Ui, text: &str, size: egui::Vec2) -> egui::Response {
-    ui.add_sized(
-        size,
-        egui::Button::new(RichText::new(text).size(15.0).strong().color(theme::PAPER))
-            .fill(theme::ACCENT_GLOW)
-            .stroke(Stroke::new(1.0, theme::ACCENT_GLOW)),
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    widgets::button_in(
+        ui,
+        rect,
+        ui.scope_id().with(text),
+        ButtonKind::Primary,
+        text,
     )
 }
 
 fn secondary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
-    ui.add(egui::Button::new(RichText::new(text).size(14.0)).min_size(vec2(0.0, 30.0)))
+    widgets::secondary_button(ui, text)
 }
+
+fn ghost_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    widgets::ghost_button(ui, text)
+}
+
+/// Riga a tutta larghezza da destra a sinistra: chi chiama aggiunge prima le azioni (a destra), poi il contenuto
+/// in un layout da sinistra a destra nello spazio rimasto, così le azioni non vengono mai coperte.
+fn actions_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    let size = vec2(ui.available_width(), theme::CONTROL_HEIGHT);
+    ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), add);
+}
+
+/// Etichetta di un test della batteria: un blocco unico che non si spezza a fine riga.
+fn test_chip(ui: &mut egui::Ui, text: &str, size: f32) {
+    egui::Frame::new()
+        .fill(theme::ELEVATED)
+        .inner_margin(egui::Margin::symmetric(CHIP_PAD_X as i8, 3))
+        .show(ui, |ui| {
+            ui.add(egui::Label::new(RichText::new(text).size(size)).extend());
+        });
+}
+
+const CHIP_PAD_X: f32 = 8.0;
 
 fn field_label(ui: &mut egui::Ui, text: &str) {
     ui.label(theme::eyebrow(text));
@@ -884,7 +909,7 @@ fn paint_pin(painter: &egui::Painter, x: f32, track: Rect, offset_ms: f64, activ
 /// Mini linea temporale della sessione in corso: fasi e cursore sul tempo trascorso.
 fn progress_timeline(ui: &mut egui::Ui, template: &SessionTemplate, elapsed_ms: f64) {
     let total = session_total_ms(template).max(1.0);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
     let painter = ui.painter_at(rect);
     let bar = Rect::from_min_max(
         pos2(rect.left(), rect.top() + 8.0),
@@ -905,9 +930,10 @@ fn progress_timeline(ui: &mut egui::Ui, template: &SessionTemplate, elapsed_ms: 
                 theme::ACCENT_SOFT
             },
         );
+        // Nome della fase sotto la barra, staccato da cursore e pin.
         painter.text(
-            pos2(segment.left(), rect.bottom() - 2.0),
-            Align2::LEFT_BOTTOM,
+            pos2(segment.left() + 2.0, bar.bottom() + 6.0),
+            Align2::LEFT_TOP,
             &span.phase.name,
             FontId::proportional(11.5),
             theme::MUTED,
@@ -1039,10 +1065,10 @@ impl SessionScreen {
                     lang,
                 )));
                 ui.horizontal(|ui| {
-                    if ui.button(lang.pick("Avvia", "Start")).clicked() {
+                    if widgets::primary_button(ui, lang.pick("Avvia", "Start")).clicked() {
                         action = Some(MenuAction::Start(template.clone()));
                     }
-                    if ui.button(lang.pick("Modifica", "Edit")).clicked() {
+                    if secondary_button(ui, lang.pick("Modifica", "Edit")).clicked() {
                         action = Some(MenuAction::Edit(template.clone()));
                     }
                     let confirming = self.confirm_delete.as_deref() == Some(template.id.as_str());
@@ -1051,7 +1077,7 @@ impl SessionScreen {
                     } else {
                         lang.pick("Elimina", "Delete")
                     };
-                    if ui.button(label).clicked() {
+                    if ghost_button(ui, label).clicked() {
                         action = Some(if confirming {
                             MenuAction::Delete(template.id.clone())
                         } else {
@@ -1461,34 +1487,32 @@ fn phase_header(
     ops: &mut Vec<Op>,
     lang: Lang,
 ) {
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(format!("{}", pi + 1))
-                .monospace()
-                .size(18.0)
-                .color(theme::ACCENT_GLOW),
-        );
-        ui.add(egui::TextEdit::singleline(&mut phase.name).desired_width(200.0));
-        ui.label(muted(lang.pick("durata", "duration")));
-        duration_edit(ui, &mut phase.duration_ms);
-        ui.label(muted(&format!(
-            "({}–{})",
-            fmt_clock(span.0),
-            fmt_clock(span.1)
-        )));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .small_button(lang.pick("Elimina fase", "Delete phase"))
-                .clicked()
-            {
-                ops.push(Op::RemovePhase(pi));
-            }
-            if ui.small_button("↓").clicked() {
-                ops.push(Op::MovePhase(pi, 1));
-            }
-            if ui.small_button("↑").clicked() {
-                ops.push(Op::MovePhase(pi, -1));
-            }
+    // Azioni a destra riservate per prime: i campi a sinistra usano lo spazio che resta.
+    actions_row(ui, |ui| {
+        if ghost_button(ui, lang.pick("Elimina fase", "Delete phase")).clicked() {
+            ops.push(Op::RemovePhase(pi));
+        }
+        if ghost_button(ui, "↓").clicked() {
+            ops.push(Op::MovePhase(pi, 1));
+        }
+        if ghost_button(ui, "↑").clicked() {
+            ops.push(Op::MovePhase(pi, -1));
+        }
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.label(
+                RichText::new(format!("{}", pi + 1))
+                    .monospace()
+                    .size(18.0)
+                    .color(theme::ACCENT_GLOW),
+            );
+            ui.add(egui::TextEdit::singleline(&mut phase.name).desired_width(200.0));
+            ui.label(muted(lang.pick("durata", "duration")));
+            duration_edit(ui, &mut phase.duration_ms);
+            ui.label(muted(&format!(
+                "({}–{})",
+                fmt_clock(span.0),
+                fmt_clock(span.1)
+            )));
         });
     });
 }
@@ -1516,19 +1540,26 @@ fn pin_row(
         .inner_margin(egui::Margin::same(8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
+            actions_row(ui, |ui| {
+                if ghost_button(ui, lang.pick("Rimuovi pin", "Remove pin")).clicked() {
+                    ops.push(Op::RemovePin(pin.id.clone()));
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let label = format!("pin t = {}", fmt_clock(pin.offset_ms));
+                    let kind = ButtonKind::Tab(open);
+                    if widgets::button(ui, kind, &label).clicked() {
+                        ops.push(Op::Select(if open { None } else { Some(pin.id.clone()) }));
+                    }
+                    ui.label(muted(lang.pick("a", "at")));
+                    let mut relative = pin.offset_ms - start;
+                    if duration_edit(ui, &mut relative) {
+                        pin.offset_ms = (start + relative).clamp(start, end);
+                    }
+                    ui.label(muted(lang.pick("dall’inizio della fase", "into the phase")));
+                });
+            });
+            // I test della batteria su una riga a parte: vanno a capo blocco per blocco, mai a metà nome.
             ui.horizontal_wrapped(|ui| {
-                if ui
-                    .button(RichText::new(format!("pin t = {}", fmt_clock(pin.offset_ms))).strong())
-                    .clicked()
-                {
-                    ops.push(Op::Select(if open { None } else { Some(pin.id.clone()) }));
-                }
-                ui.label(muted(lang.pick("a", "at")));
-                let mut relative = pin.offset_ms - start;
-                if duration_edit(ui, &mut relative) {
-                    pin.offset_ms = (start + relative).clamp(start, end);
-                }
-                ui.label(muted(lang.pick("dall’inizio della fase", "into the phase")));
                 if pin.battery.is_empty() {
                     ui.label(
                         RichText::new(lang.pick("batteria vuota", "empty battery"))
@@ -1536,20 +1567,8 @@ fn pin_row(
                     );
                 }
                 for item in &pin.battery {
-                    ui.label(
-                        RichText::new(format!(" {} ", test_title(item.test_id, lang)))
-                            .small()
-                            .background_color(theme::ELEVATED),
-                    );
+                    test_chip(ui, &test_title(item.test_id, lang), 12.5);
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .small_button(lang.pick("Rimuovi pin", "Remove pin"))
-                        .clicked()
-                    {
-                        ops.push(Op::RemovePin(pin.id.clone()));
-                    }
-                });
             });
             if open {
                 ui.add_space(6.0);
@@ -1586,44 +1605,39 @@ fn battery_editor(
             .as_ref()
             .is_some_and(|(id, idx)| id == pin_id && *idx == i);
         let last = battery.len() - 1;
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(format!("{}.", i + 1))
-                    .monospace()
-                    .color(theme::ACCENT_GLOW),
-            );
-            ui.label(test_title(battery[i].test_id, lang));
-            ui.checkbox(
-                &mut battery[i].practice,
-                lang.pick("con pratica", "Include practice"),
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .small_button(lang.pick("Rimuovi", "Remove test"))
-                    .clicked()
-                {
-                    remove = Some(i);
-                }
-                if ui
-                    .small_button(if is_open {
-                        lang.pick("Chiudi impostazioni", "Close settings")
-                    } else {
-                        lang.pick("Impostazioni", "Settings")
-                    })
-                    .clicked()
-                {
-                    *expanded = if is_open {
-                        None
-                    } else {
-                        Some((pin_id.to_string(), i))
-                    };
-                }
-                if ui.small_button("↓").clicked() && i < last {
-                    swap = Some((i, i + 1));
-                }
-                if ui.small_button("↑").clicked() && i > 0 {
-                    swap = Some((i, i - 1));
-                }
+        actions_row(ui, |ui| {
+            if ghost_button(ui, lang.pick("Rimuovi", "Remove test")).clicked() {
+                remove = Some(i);
+            }
+            let settings_label = if is_open {
+                lang.pick("Chiudi impostazioni", "Close settings")
+            } else {
+                lang.pick("Impostazioni", "Settings")
+            };
+            if ghost_button(ui, settings_label).clicked() {
+                *expanded = if is_open {
+                    None
+                } else {
+                    Some((pin_id.to_string(), i))
+                };
+            }
+            if ghost_button(ui, "↓").clicked() && i < last {
+                swap = Some((i, i + 1));
+            }
+            if ghost_button(ui, "↑").clicked() && i > 0 {
+                swap = Some((i, i - 1));
+            }
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.label(
+                    RichText::new(format!("{}.", i + 1))
+                        .monospace()
+                        .color(theme::ACCENT_GLOW),
+                );
+                ui.add(egui::Label::new(test_title(battery[i].test_id, lang)).truncate());
+                ui.checkbox(
+                    &mut battery[i].practice,
+                    lang.pick("con pratica", "Include practice"),
+                );
             });
         });
         if is_open {
@@ -1960,17 +1974,28 @@ fn battery_progress(
     format!("{elapsed} / {total_time}   ·   {word} {pos} {of} {total}")
 }
 
+/// Test in arrivo, centrati come il resto della schermata; se non stanno su una riga vanno a capo da sinistra.
 fn test_chips(ui: &mut egui::Ui, tests: &[TestId], lang: Lang) {
+    const SIZE: f32 = 16.0;
+    let titles: Vec<String> = tests.iter().map(|t| test_title(*t, lang)).collect();
+    let gap = ui.spacing().item_spacing.x;
+    let measure = |text: &str| {
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), FontId::proportional(SIZE), theme::INK)
+            .size()
+            .x
+    };
+    let chips: f32 = titles.iter().map(|t| measure(t) + 2.0 * CHIP_PAD_X).sum();
+    let separators = titles.len().saturating_sub(1) as f32 * measure("›");
+    let total = chips + separators + titles.len().saturating_sub(1) as f32 * 2.0 * gap;
+    let indent = ((ui.available_width() - total) / 2.0).max(0.0);
     ui.horizontal_wrapped(|ui| {
-        for (i, test) in tests.iter().enumerate() {
+        ui.add_space(indent);
+        for (i, title) in titles.iter().enumerate() {
             if i > 0 {
-                ui.label(RichText::new("›").color(theme::MUTED));
+                ui.label(RichText::new("›").size(SIZE).color(theme::MUTED));
             }
-            ui.label(
-                RichText::new(format!("  {}  ", test_title(*test, lang)))
-                    .size(16.0)
-                    .background_color(theme::ELEVATED),
-            );
+            test_chip(ui, title, SIZE);
         }
     });
 }

@@ -5,6 +5,7 @@
 )]
 
 mod app;
+mod capture;
 mod cli;
 mod data;
 mod demo;
