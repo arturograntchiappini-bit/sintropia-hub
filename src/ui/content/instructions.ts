@@ -103,7 +103,7 @@ export const INSTRUCTIONS: Record<TestId, Instruction> = {
       'Quando la sequenza termina, riproducila cliccando i blocchi nello STESSO ordine in cui si sono illuminati.',
       'Le sequenze si allungano progressivamente. Concentrati e memorizza l’ordine.',
     ],
-    keyHints: ['Usa il mouse per cliccare i blocchi'],
+    keyHints: ['Clicca o tocca i blocchi'],
   },
   nback: nBackInstruction(2),
   wcst: {
@@ -113,7 +113,7 @@ export const INSTRUCTIONS: Record<TestId, Instruction> = {
       'Puoi abbinare per colore, forma o numero dei simboli: NON ti verrà detto quale sia la regola giusta.',
       'Dopo ogni scelta vedrai solo “Corretto” o “Errato”. Usa il feedback per scoprire la regola. Attenzione: la regola può cambiare senza preavviso.',
     ],
-    keyHints: ['Usa il mouse per cliccare la carta'],
+    keyHints: ['Clicca o tocca la carta'],
   },
   pvt: {
     title: 'PVT — Vigilanza Psicomotoria',
@@ -205,7 +205,7 @@ const INSTRUCTIONS_EN: Record<TestId, Instruction> = {
       'When the sequence ends, reproduce it by clicking the blocks in the SAME order in which they lit up.',
       'The sequences get progressively longer. Concentrate and remember the order.',
     ],
-    keyHints: ['Use the mouse to click the blocks'],
+    keyHints: ['Click or tap the blocks'],
   },
   nback: nBackInstruction(2, 'en'),
   wcst: {
@@ -215,7 +215,7 @@ const INSTRUCTIONS_EN: Record<TestId, Instruction> = {
       'You can match by color, shape, or number of symbols: you will NOT be told which rule is correct.',
       'After each choice you will only see “Correct” or “Incorrect”. Use the feedback to discover the rule. Note: the rule may change without warning.',
     ],
-    keyHints: ['Use the mouse to click the card'],
+    keyHints: ['Click or tap the card'],
   },
   pvt: {
     title: 'PVT — Psychomotor Vigilance',
