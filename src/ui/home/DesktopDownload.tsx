@@ -90,13 +90,13 @@ function CopyableCommand({ label, command }: { label: string; command: string })
   }
   return (
     <div className="border border-line bg-paper">
-      <div className="flex items-center justify-between border-b border-line px-4 py-2">
+      <div className="flex items-center justify-between border-b border-line py-0 pl-4 pr-1">
         <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">{label}</span>
         <button
           type="button"
           onClick={copy}
           aria-label={t.copyLabel(label)}
-          className="min-h-[32px] px-2 font-mono text-[11px] uppercase tracking-[0.18em] text-accent-glow hover:text-ink"
+          className="min-h-[44px] min-w-[44px] px-3 font-mono text-[11px] uppercase tracking-[0.18em] text-accent-glow hover:text-ink"
         >
           {copied ? t.copied : t.copy}
         </button>

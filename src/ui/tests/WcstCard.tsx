@@ -73,7 +73,7 @@ export function CardFace({ card, onClick, interactive = false }: CardFaceProps):
   return (
     <Comp
       onClick={onClick}
-      className={`flex h-32 w-24 flex-col items-center justify-center gap-1 rounded-card border bg-white ${
+      className={`flex h-[6.5rem] w-[4.75rem] flex-col sm:h-32 sm:w-24 items-center justify-center gap-1 rounded-card border bg-white ${
         interactive ? 'border-line hover:border-accent cursor-pointer' : 'border-line'
       }`}
       role={interactive ? undefined : 'img'}

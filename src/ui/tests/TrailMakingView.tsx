@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { StimulusStage } from '../runtime/StimulusStage';
 import { Button } from '../components/Button';
 import {
+  MIN_DISTANCE,
   TrailRun,
   type TrailCircle,
   type TrailMakingParams,
@@ -34,6 +35,8 @@ interface Block {
 
 const FIELD_PX = 600;
 const CIRCLE_PX = 46;
+/** Sul campo ridotto dei telefoni il diametro resta sotto la distanza minima fra i centri: niente sovrapposizioni. */
+const CIRCLE_MAX_FRACTION = MIN_DISTANCE * 0.9;
 const ERROR_FLASH_MS = 350;
 
 function buildBlocks(params: TrailMakingParams, seed: number, practice: boolean): Block[] {
@@ -168,10 +171,11 @@ export function TrailMakingView(props: TrailMakingViewProps): JSX.Element {
         </div>
       }
     >
-      <div className="relative" style={{ width: FIELD_PX, height: FIELD_PX }} role="group" aria-label={t.field}>
-        <svg className="pointer-events-none absolute inset-0" width={FIELD_PX} height={FIELD_PX} aria-hidden="true">
+      {/* 600 px sul desktop; sui telefoni il campo si riduce in proporzione (coordinate normalizzate 0–1). */}
+      <div className="relative" style={{ width: `min(${FIELD_PX}px, calc(100vw - 32px))`, aspectRatio: '1' }} role="group" aria-label={t.field}>
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
           {links.slice(1).map((c, i) => (
-            <line key={i} x1={(links[i] as TrailCircle).x * FIELD_PX} y1={(links[i] as TrailCircle).y * FIELD_PX} x2={c.x * FIELD_PX} y2={c.y * FIELD_PX} stroke="currentColor" strokeWidth={2} className="text-accent" />
+            <line key={i} x1={(links[i] as TrailCircle).x} y1={(links[i] as TrailCircle).y} x2={c.x} y2={c.y} stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" className="text-accent" />
           ))}
         </svg>
         {block.circles.map((c, i) => (
@@ -185,7 +189,7 @@ export function TrailMakingView(props: TrailMakingViewProps): JSX.Element {
             className={`absolute flex items-center justify-center rounded-full border-2 bg-paper font-semibold text-ink ${
               wrong === i ? 'border-danger text-danger' : i < reached ? 'border-accent bg-accent-soft' : 'border-ink'
             }`}
-            style={{ width: CIRCLE_PX, height: CIRCLE_PX, left: c.x * FIELD_PX - CIRCLE_PX / 2, top: c.y * FIELD_PX - CIRCLE_PX / 2 }}
+            style={{ width: `min(${CIRCLE_PX}px, ${CIRCLE_MAX_FRACTION * 100}%)`, aspectRatio: '1', left: `${c.x * 100}%`, top: `${c.y * 100}%`, transform: 'translate(-50%, -50%)' }}
           >
             {c.label}
           </button>

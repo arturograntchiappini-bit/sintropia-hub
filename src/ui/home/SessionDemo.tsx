@@ -181,10 +181,10 @@ export function SessionDemo(): JSX.Element {
             return (
               <div
                 key={phase.name}
-                className={`absolute top-0 flex h-full flex-col justify-center overflow-hidden border-l px-3 transition-colors duration-300 ${active ? 'border-accent bg-accent/20' : 'border-line bg-elevated/60'}`}
+                className={`absolute top-0 flex h-full flex-col justify-center overflow-hidden border-l px-1.5 transition-colors sm:px-3 duration-300 ${active ? 'border-accent bg-accent/20' : 'border-line bg-elevated/60'}`}
                 style={{ left: `${percent(phase.from)}%`, width: `${percent(phase.to - phase.from)}%` }}
               >
-                <span className="truncate font-mono text-[11px] uppercase tracking-[0.14em] text-ink">{phaseLabel(phase.name, language)}</span>
+                <span className="truncate font-mono text-[11px] uppercase tracking-[0.04em] text-ink sm:tracking-[0.14em]">{phaseLabel(phase.name, language)}</span>
                 <span className="truncate font-mono text-[10px] text-muted">{phase.from}–{phase.to} {t.min}</span>
               </div>
             );
