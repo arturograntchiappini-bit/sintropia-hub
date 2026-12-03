@@ -189,7 +189,8 @@ export function WcstView(props: WcstViewProps): JSX.Element {
             {t.matchPrefix} <strong className="text-ink">{t.color}</strong>,{' '}
             <strong className="text-ink">{t.shape}</strong> {t.or} <strong className="text-ink">{t.number}</strong>
           </span>
-          <div className="flex gap-4">
+          {/* Sui telefoni carte e spazi più piccoli: le quattro carte devono stare tutte nello schermo. */}
+          <div className="flex gap-2 sm:gap-4">
             {WCST_STIMULUS_CARDS.map((c, i) => (
               <CardFace key={i} card={c} interactive onClick={() => handleChoice(c)} />
             ))}

@@ -273,7 +273,8 @@ export function CorsiView(props: CorsiViewProps): JSX.Element {
 
   return (
     <StimulusStage statusBar={<span>{statusText}</span>}>
-      <div className="relative" style={{ width: 420, height: 420 }}>
+      {/* 420 px come da protocollo; sui telefoni stretti la disposizione si riduce in proporzione (posizioni in %). */}
+      <div className="relative" style={{ width: 'min(420px, calc(100vw - 32px))', aspectRatio: '1' }}>
         {CORSI_BLOCKS.map((b, idx) => {
           const lit = litIndex === idx;
           const wasClicked = clicked.includes(idx);
@@ -287,8 +288,9 @@ export function CorsiView(props: CorsiViewProps): JSX.Element {
               style={{
                 left: `${b.x}%`,
                 top: `${100 - b.y}%`,
-                width: 56,
-                height: 56,
+                // 56 px a 420 px di campo; sui telefoni stretti si riduce con il campo (13,4%), sotto la distanza minima fra i blocchi (18,7%).
+                width: 'min(56px, 13.4%)',
+                aspectRatio: '1',
                 transform: 'translate(-50%, -50%)',
                 backgroundColor: lit ? UI_COLORS.accent : wasClicked ? UI_COLORS.accentSoft : '#F2F4F7',
                 borderColor: lit ? UI_COLORS.accent : UI_COLORS.line,

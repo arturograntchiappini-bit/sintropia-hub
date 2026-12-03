@@ -96,7 +96,7 @@ export function Settings({ settings, prefs, onSave, onBack }: SettingsProps): JS
   }
 
   return (
-    <div className="min-h-full bg-paper">
+    <div className="touch-targets min-h-full bg-paper">
       <Header />
       <main className="mx-auto max-w-content px-6 py-12">
         <PageHeading
@@ -123,7 +123,7 @@ export function Settings({ settings, prefs, onSave, onBack }: SettingsProps): JS
         {/* Preferenze di presentazione (non scientifiche) */}
         <section className="panel mt-6 p-6">
           <h2 className="eyebrow text-accent-glow">{t.presentation}</h2>
-          <label className="mt-4 flex items-start gap-3">
+          <label className="mt-4 flex min-h-[44px] items-start gap-3">
             <input
               type="checkbox"
               checked={draftPrefs.feedbackDuringTest}

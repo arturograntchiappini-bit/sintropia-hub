@@ -29,7 +29,7 @@ export interface TrailCircle {
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 /** Cerchi massimi della parte B: 1, A, 2, B, …, Z, 27. */
 const MAX_B_CIRCLES = 2 * LETTERS.length + 1;
-const MIN_DISTANCE = 0.11; // distanza minima fra i centri, in frazioni del lato del campo
+export const MIN_DISTANCE = 0.11; // distanza minima fra i centri, in frazioni del lato del campo
 const MARGIN = 0.06;
 const PLACEMENT_ATTEMPTS = 4000;
 

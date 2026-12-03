@@ -17,13 +17,13 @@ const TEXT: Translations<{
   it: {
     needDuration: 'Imposta una durata totale per vedere la linea temporale.',
     pinAt: (time) => `Pin a ${time}`,
-    hint: (snap) => `clicca sul vuoto per aggiungere · trascina i pin (aggancio ${snap})`,
+    hint: (snap) => `tocca o clicca sul vuoto per aggiungere · trascina i pin (aggancio ${snap})`,
     min: 'min',
   },
   en: {
     needDuration: 'Set a total duration to see the timeline.',
     pinAt: (time) => `Pin at ${time}`,
-    hint: (snap) => `click an empty spot to add · drag pins (snap ${snap})`,
+    hint: (snap) => `tap or click an empty spot to add · drag pins (snap ${snap})`,
     min: 'min',
   },
 };

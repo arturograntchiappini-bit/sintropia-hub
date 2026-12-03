@@ -492,3 +492,15 @@ input[type='radio'] {
     display: none;
   }
 }
+
+/* Schermate dense (costruttore di sessione): sul telefono e sugli schermi touch ogni controllo arriva a 44×44 px,
+   sul desktop col mouse restano compatti. */
+@media (max-width: 639px), (pointer: coarse) {
+  /* Caselle e radio stanno dentro un'etichetta: è l'etichetta intera il bersaglio da toccare. */
+  .touch-targets :is(button, select, input:not([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+  }
+  .touch-targets button {
+    min-width: 44px;
+  }
+}

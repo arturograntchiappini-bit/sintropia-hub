@@ -159,7 +159,7 @@ function Outline({ blocks }: { blocks: Block[] }): JSX.Element {
           <li key={section.id}>
             <a
               href={`#${section.id}`}
-              className="-ml-px block border-l border-transparent py-1.5 pl-4 text-sm leading-snug text-muted transition-colors duration-200 hover:border-accent hover:text-ink"
+              className="-ml-px flex min-h-[44px] items-center border-l border-transparent py-1.5 pl-4 text-sm lg:block lg:min-h-0 leading-snug text-muted transition-colors duration-200 hover:border-accent hover:text-ink"
             >
               {section.text}
             </a>

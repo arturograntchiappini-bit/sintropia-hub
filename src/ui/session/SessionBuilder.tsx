@@ -290,7 +290,7 @@ export function SessionBuilder({ initial, onSave, onBack }: SessionBuilderProps)
   const error = validateTemplate(draft, language);
 
   return (
-    <div className="min-h-full bg-paper">
+    <div className="touch-targets min-h-full bg-paper">
       <Header />
       <main className="mx-auto max-w-content px-6 py-12">
         <PageHeading
@@ -397,10 +397,10 @@ export function SessionBuilder({ initial, onSave, onBack }: SessionBuilderProps)
                             <span className={`transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>
                             {t.pinT(fmtMs(pin.offsetMs))}
                           </button>
-                          <span className="flex items-center gap-1 text-xs text-muted">
+                          <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
                             {t.at}
                             <DurationInput valueMs={relMs} onChange={(ms) => setPinOffsetRelMs(pi, ti, ms)} compact ariaPrefix={t.offsetAria} />
-                            {t.inPhase}
+                            <span className="whitespace-nowrap">{t.inPhase}</span>
                           </span>
                           {/* Riepilogo batteria */}
                           <span className="flex flex-wrap items-center gap-1">
@@ -435,10 +435,10 @@ export function SessionBuilder({ initial, onSave, onBack }: SessionBuilderProps)
           <Button variant="secondary" onClick={addPhase}>{t.addPhase}</Button>
         </div>
 
-        <div className="mt-8 flex items-center gap-3">
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           <Button onClick={() => onSave(draft)} disabled={error !== null}>{t.save}</Button>
           <Button variant="ghost" onClick={onBack}>{t.cancel}</Button>
-          {error && <span className="text-sm text-muted">{error}</span>}
+          {error && <span className="w-full text-sm text-muted sm:w-auto">{error}</span>}
         </div>
       </main>
     </div>

@@ -92,35 +92,43 @@ export function Hero({ focus, onOpenSession, onOpenSettings, onOpenScience }: He
   return (
     <section aria-labelledby="hero-title" className="relative flex min-h-[100svh] flex-col px-6 pb-10 sm:px-10">
       <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
-      <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 py-5">
+      {/* Fino a xl: marchio e lingua sulla prima riga, strumenti a tutta larghezza sotto. Da xl (1280 px), tutto su una riga. */}
+      <header className="relative z-10 flex flex-wrap items-center gap-3 py-5">
         <Brand />
-        <nav aria-label={t.tools} className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+        <div className="ml-auto xl:order-last xl:ml-0">
+          <LanguageSwitch />
+        </div>
+        <nav aria-label={t.tools} className="order-last flex w-full flex-wrap items-center gap-2 max-[359px]:gap-1.5 max-[359px]:[&>*]:px-2 [&>*]:grow xl:order-none xl:ml-auto xl:w-auto xl:justify-end xl:[&>*]:grow-0">
         <button
           onClick={onOpenScience}
           className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-line px-3 font-mono text-[11px] uppercase tracking-[0.18em] text-muted transition-colors duration-200 hover:border-accent hover:text-ink"
         >
-          <span aria-hidden>§</span>
-          <span className="hidden sm:inline">{t.science}</span>
-          <span className="sm:hidden">{t.scienceShort}</span>
+          <span aria-hidden className="max-[359px]:hidden">§</span>
+          <span className="hidden lg:inline">{t.science}</span>
+          <span className="lg:hidden">{t.scienceShort}</span>
         </button>
         <GitHubButton />
         <a
           href="#app-desktop"
           className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-line px-3 font-mono text-[11px] uppercase tracking-[0.18em] text-muted transition-colors duration-200 hover:border-accent hover:text-ink"
         >
-          <span aria-hidden>↓</span>
-          <span className="hidden sm:inline">{t.desktop}</span>
-          <span className="sm:hidden">{t.desktopShort}</span>
+          <span aria-hidden className="max-[359px]:hidden">↓</span>
+          <span className="hidden lg:inline">{t.desktop}</span>
+          <span className="lg:hidden">{t.desktopShort}</span>
         </a>
         <button
           onClick={onOpenSettings}
           aria-label={t.settings}
           className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 border border-line px-3 font-mono text-[11px] uppercase tracking-[0.18em] text-muted transition-colors duration-200 hover:border-accent hover:text-ink"
         >
-          <span aria-hidden>⚙</span>
-          <span className="hidden sm:inline">{t.settings}</span>
+          <svg aria-hidden focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-[18px] w-[18px] lg:h-4 lg:w-4">
+            <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+            <circle cx="15" cy="6" r="2" />
+            <circle cx="9" cy="12" r="2" />
+            <circle cx="17" cy="18" r="2" />
+          </svg>
+          <span className="hidden lg:inline">{t.settings}</span>
         </button>
-        <LanguageSwitch />
         </nav>
       </header>
 
@@ -147,13 +155,13 @@ export function Hero({ focus, onOpenSession, onOpenSettings, onOpenScience }: He
             <div className="mt-6 flex flex-wrap gap-3">
               <button
                 onClick={onOpenSession}
-                className="inline-flex min-h-[48px] items-center gap-3 bg-accent px-6 font-mono text-[12px] font-medium uppercase tracking-[0.16em] text-paper transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:bg-accent-glow"
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-3 bg-accent px-6 sm:w-auto sm:justify-start font-mono text-[12px] font-medium uppercase tracking-[0.16em] text-paper transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:bg-accent-glow"
               >
                 {t.startSession} <span aria-hidden>→</span>
               </button>
               <a
                 href="#test"
-                className="inline-flex min-h-[48px] items-center gap-3 border border-line px-6 font-mono text-[12px] font-medium uppercase tracking-[0.16em] text-ink transition-colors duration-200 hover:border-accent"
+                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-3 border border-line px-6 sm:flex-none sm:justify-start font-mono text-[12px] font-medium uppercase tracking-[0.16em] text-ink transition-colors duration-200 hover:border-accent"
               >
                 {t.chooseTest} <span aria-hidden>↓</span>
               </a>
