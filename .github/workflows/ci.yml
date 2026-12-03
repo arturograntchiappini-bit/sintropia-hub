@@ -30,6 +30,41 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=moderate
 
+  installer:
+    name: Installer PowerShell (${{ matrix.shell }}, irm | iex e da file)
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh] # Windows PowerShell 5.1 e PowerShell 7
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Lo script e solo ASCII (PS 5.1 legge come ANSI i file UTF-8 senza BOM)
+        run: if ([IO.File]::ReadAllBytes('public/install.ps1') | Where-Object { $_ -gt 127 }) { throw 'install.ps1 contiene caratteri non ASCII' }
+      - name: Come «irm | iex», con -WhatIf di sessione (nessun download, nessuna installazione)
+        run: |
+          # Continue, non Stop: cosi si vede se lo script cambia le preferenze di chi lo lancia.
+          $ErrorActionPreference = 'Continue'
+          $ProgressPreference = 'Continue'
+          $Error.Clear()
+          $WhatIfPreference = $true
+          Get-Content -Raw public/install.ps1 | Invoke-Expression
+          $WhatIfPreference = $false
+          if ($Error.Count) { $Error | Format-List * -Force; throw "$($Error.Count) errori eseguendo lo script con iex" }
+          if ($ErrorActionPreference -ne 'Continue' -or $ProgressPreference -ne 'Continue') { throw 'lo script ha cambiato le preferenze della sessione' }
+      - name: Da file, con ogni opzione in -WhatIf
+        run: |
+          ./public/install.ps1 -WhatIf
+          ./public/install.ps1 -Portable -WhatIf
+          ./public/install.ps1 -Uninstall -WhatIf
+      - name: Le due copie dello script coincidono
+        run: if ((Get-FileHash scripts/install.ps1).Hash -ne (Get-FileHash public/install.ps1).Hash) { throw 'scripts/ e public/ divergono' }
+
   oracle:
     name: Oracolo TS (le fixture golden coincidono con i motori)
     runs-on: ubuntu-latest
