@@ -10,6 +10,7 @@ const TEXT: Translations<{
   back: string;
   science: string;
   practice: string;
+  keyboardNeeded: string;
 }> = {
   it: {
     eyebrow: 'Istruzioni',
@@ -17,7 +18,8 @@ const TEXT: Translations<{
     start: 'Inizia',
     back: '← Torna alla home',
     science: 'Base scientifica del test',
-    practice: '{t.practice}',
+    practice: 'Prima del test vero c’è una breve pratica con feedback, che puoi saltare.',
+    keyboardNeeded: 'Questo test si risponde con la tastiera e su questo dispositivo non ne vediamo una. Collega una tastiera o usa un computer: i tempi di reazione al tocco non sono confrontabili con quelli da tastiera.',
   },
   en: {
     eyebrow: 'Instructions',
@@ -26,8 +28,17 @@ const TEXT: Translations<{
     back: '← Back to home',
     science: 'Scientific background',
     practice: 'Before the actual test there is a short practice with feedback, which you can skip.',
+    keyboardNeeded: 'This test is answered with the keyboard, and this device does not seem to have one. Connect a keyboard or use a computer: touch reaction times are not comparable with keyboard ones.',
   },
 };
+
+/** Test a cui si risponde toccando o cliccando; tutti gli altri richiedono la tastiera. */
+const POINTER_TESTS: ReadonlySet<TestId> = new Set(['corsi', 'wcst', 'trailMaking']);
+
+/** Puntatore principale impreciso (dito): telefoni e tablet. Una tastiera collegata non si può rilevare, l'avviso resta un consiglio. */
+function isTouchDevice(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+}
 
 interface InstructionsProps {
   testId: TestId;
@@ -54,6 +65,11 @@ export function Instructions({ testId, params, onStart, onBack, onOpenScience }:
             <p key={i}>{p}</p>
           ))}
         </div>
+        {!POINTER_TESTS.has(testId) && isTouchDevice() && (
+          <p role="note" className="mt-8 max-w-2xl border border-danger px-6 py-4 text-sm leading-relaxed text-ink">
+            {t.keyboardNeeded}
+          </p>
+        )}
         <div className="mt-8 border border-line bg-accent-soft px-6 py-5">
           <p className="eyebrow mb-3 text-accent-glow">{t.keys}</p>
           <ul className="flex flex-wrap gap-x-10 gap-y-2 font-mono text-sm text-ink">

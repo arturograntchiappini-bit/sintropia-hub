@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Settings } from './Settings';
 import { Instructions } from './Instructions';
@@ -35,5 +35,36 @@ describe('Instructions', () => {
     expect(screen.getByText('Instructions')).toBeInTheDocument();
     expect(screen.getByText('G = GREEN')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  it('in italiano mostra la frase sulla pratica, non il segnaposto', () => {
+    render(<Instructions testId="stroop1" onStart={vi.fn()} onBack={noop} />);
+    expect(screen.getByText(/breve pratica con feedback/)).toBeInTheDocument();
+    expect(screen.queryByText('{t.practice}')).not.toBeInTheDocument();
+  });
+
+  describe('su un dispositivo solo touch', () => {
+    const touchOnly = (matches: boolean): void => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: matches && query.includes('pointer: coarse'), media: query, addEventListener: noop, removeEventListener: noop }));
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('avvisa che i test da tastiera richiedono una tastiera', () => {
+      touchOnly(true);
+      render(<Instructions testId="stroop1" onStart={vi.fn()} onBack={noop} />);
+      expect(screen.getByRole('note')).toHaveTextContent(/tastiera/);
+    });
+
+    it('non avvisa per i test che si fanno toccando', () => {
+      touchOnly(true);
+      render(<Instructions testId="corsi" onStart={vi.fn()} onBack={noop} />);
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
+
+    it('non avvisa con mouse e tastiera', () => {
+      touchOnly(false);
+      render(<Instructions testId="stroop1" onStart={vi.fn()} onBack={noop} />);
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
   });
 });
