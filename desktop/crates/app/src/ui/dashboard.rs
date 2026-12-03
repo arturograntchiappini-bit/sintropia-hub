@@ -238,15 +238,21 @@ impl SintropiaApp {
         ];
         let mut chosen = None;
         let mut draw = |ui: &mut Ui, block: &InfoBlock| {
+            // Nella riga orizzontale delle schede serve `vertical`, altrimenti titolo, testo e pulsante si affiancano.
             theme::card_frame().show(ui, |ui| {
-                ui.set_width(card - 34.0);
-                ui.set_min_height(112.0);
-                ui.label(theme::eyebrow(block.title));
-                ui.add(egui::Label::new(RichText::new(&block.text).size(theme::BODY_SIZE)).wrap());
-                ui.add_space(space::S);
-                if widgets::secondary_button(ui, block.action).clicked() {
-                    chosen = Some(block.target);
-                }
+                ui.vertical(|ui| {
+                    ui.set_width(card - 34.0);
+                    ui.set_min_height(112.0);
+                    ui.label(theme::eyebrow(block.title).color(theme::ACCENT_GLOW));
+                    ui.add_space(space::XS);
+                    ui.add(
+                        egui::Label::new(RichText::new(&block.text).size(theme::BODY_SIZE)).wrap(),
+                    );
+                    ui.add_space(space::M);
+                    if widgets::secondary_button(ui, block.action).clicked() {
+                        chosen = Some(block.target);
+                    }
+                });
             });
         };
         if columns >= 2 {

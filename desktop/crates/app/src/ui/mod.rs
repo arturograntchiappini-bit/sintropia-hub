@@ -18,7 +18,7 @@ impl SintropiaApp {
     /// La modalità Sessione gestisce da sé scorrimento e layout: qui le dà solo il margine.
     pub fn session(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(24, 8))
+            .inner_margin(egui::Margin::symmetric(32, 0))
             .show(ui, |ui| {
                 self.session_screen.lang = self.lang;
                 self.session_screen.ui(ui, &crate::runner::session_factory);

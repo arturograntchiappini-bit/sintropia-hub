@@ -12,6 +12,7 @@ use crate::runner::{self, RunnerStatus, TestRunner};
 use crate::session_ui::SessionScreen;
 use crate::settings::{self, Settings};
 use crate::theme::{self, space};
+use crate::ui::layout::{header_density, HeaderDensity};
 use crate::ui::widgets::{self, ButtonKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +59,7 @@ pub struct SintropiaApp {
     pub show_help: bool,
     /// Lingua dell'interfaccia: scelta nelle impostazioni, altrimenti quella del sistema.
     pub lang: Lang,
+    capture: Option<crate::capture::Capture>,
 }
 
 /// Cornice dell'area stimoli a tutta finestra: fondo bianco, niente bordo.
@@ -93,6 +95,7 @@ impl SintropiaApp {
             catalog_selected: 0,
             show_help: false,
             lang,
+            capture: cli.screenshot.clone().map(crate::capture::Capture::new),
         };
         app.apply_cli(cli);
         app
@@ -192,41 +195,80 @@ impl SintropiaApp {
                     .inner_margin(egui::Margin::symmetric(24, 8)),
             )
             .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = egui::vec2(space::XS, space::XS);
-                    ui.add(
-                        egui::Label::new(theme::display_text("Sintropia", 26.0, theme::INK, 3.0))
-                            .selectable(false),
-                    );
-                    ui.add_space(space::S);
-                    if ui.ctx().content_rect().width() >= 1100.0 {
+                let density = header_density(ui.ctx().content_rect().width());
+                let full = ui.available_rect_before_wrap();
+                let row = egui::Rect::from_min_size(
+                    full.min,
+                    egui::vec2(full.width(), theme::CONTROL_HEIGHT),
+                );
+                // Prima gli strumenti a destra, poi marchio e schede nello spazio che resta: non si sovrappongono mai.
+                let tools = ui
+                    .scope_builder(
+                        egui::UiBuilder::new()
+                            .max_rect(row)
+                            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+                        |ui| {
+                            ui.spacing_mut().item_spacing.x = space::XS;
+                            self.header_tools(ui, density);
+                        },
+                    )
+                    .response
+                    .rect;
+                let left = row.with_max_x(tools.left() - space::S);
+                ui.scope_builder(
+                    egui::UiBuilder::new().max_rect(left).layout(
+                        egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
+                    ),
+                    |ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(space::XS, space::XS);
                         ui.add(
-                            egui::Label::new(theme::eyebrow("Cognitive tests Hub"))
-                                .selectable(false),
+                            egui::Label::new(theme::display_text(
+                                "Sintropia",
+                                26.0,
+                                theme::INK,
+                                3.0,
+                            ))
+                            .selectable(false),
                         );
-                    }
-                    ui.add_space(space::L);
-                    self.nav_buttons(ui);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        self.header_tools(ui);
-                    });
-                });
+                        ui.add_space(space::S);
+                        if density == HeaderDensity::Full {
+                            ui.add(
+                                egui::Label::new(theme::eyebrow("Cognitive tests Hub"))
+                                    .selectable(false),
+                            );
+                        }
+                        ui.add_space(if density == HeaderDensity::Minimal {
+                            space::S
+                        } else {
+                            space::L
+                        });
+                        self.nav_buttons(ui);
+                    },
+                );
             });
     }
 
-    /// Parte destra dell'header (da destra a sinistra): guida, lingua, GitHub.
-    fn header_tools(&mut self, ui: &mut egui::Ui) {
+    /// Parte destra dell'header (da destra a sinistra): guida, lingua, GitHub; più compatta se la finestra è stretta.
+    fn header_tools(&mut self, ui: &mut egui::Ui, density: HeaderDensity) {
         let lang = self.lang;
-        if widgets::button(ui, ButtonKind::Ghost, lang.pick("? Guida", "? Help"))
+        let full = matches!(density, HeaderDensity::Full | HeaderDensity::NoSubtitle);
+        let help = if full {
+            lang.pick("? Guida", "? Help")
+        } else {
+            "?"
+        };
+        if widgets::button(ui, ButtonKind::Ghost, help)
             .on_hover_text(lang.pick("Scorciatoie da tastiera (F1)", "Keyboard shortcuts (F1)"))
             .clicked()
         {
             self.show_help = !self.show_help;
         }
-        if let Some(chosen) = widgets::language_selector(ui, lang) {
-            self.set_language(chosen);
+        if density != HeaderDensity::Minimal {
+            if let Some(chosen) = widgets::language_selector(ui, lang) {
+                self.set_language(chosen);
+            }
         }
-        widgets::github_button(ui, lang);
+        widgets::github_button(ui, lang, full);
     }
 
     fn nav_buttons(&mut self, ui: &mut egui::Ui) {
@@ -306,6 +348,9 @@ impl SintropiaApp {
 
 impl eframe::App for SintropiaApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if let Some(capture) = &mut self.capture {
+            capture.tick(ui.ctx());
+        }
         if let Screen::Running(test) = self.screen {
             self.drive_runner(ui, test);
             return;

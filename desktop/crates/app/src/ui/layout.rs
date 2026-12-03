@@ -20,6 +20,30 @@ pub fn content_column(available_left: f32, available_width: f32, max_width: f32)
     (left, width)
 }
 
+/// Quanto è ricco l'header: si toglie prima il sottotitolo, poi si accorciano GitHub e Guida, infine la lingua
+/// passa solo in Impostazioni. Sotto la soglia più bassa le schede vanno a capo invece di sovrapporsi.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeaderDensity {
+    /// Sottotitolo, «Vedi su GitHub», lingua, «? Guida».
+    Full,
+    /// Come `Full` senza sottotitolo.
+    NoSubtitle,
+    /// «GitHub», lingua, «?».
+    Compact,
+    /// «GitHub», «?»: la lingua resta in Impostazioni.
+    Minimal,
+}
+
+/// Soglie misurate sulle etichette italiane (le più lunghe) con i font dell'app.
+pub fn header_density(width: f32) -> HeaderDensity {
+    match width {
+        w if w >= 1620.0 => HeaderDensity::Full,
+        w if w >= 1440.0 => HeaderDensity::NoSubtitle,
+        w if w >= 1270.0 => HeaderDensity::Compact,
+        _ => HeaderDensity::Minimal,
+    }
+}
+
 /// Colonne di una riga del catalogo: titolo/etichette e, se c'è spazio, descrizione accanto (offset, larghezza).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowColumns {
@@ -132,6 +156,14 @@ mod tests {
             assert!(card * cols as f32 + 16.0 * (cols - 1) as f32 <= width + 0.01);
             assert!(cols == 1 || card >= 320.0 - 0.01, "{width}: {card}");
         }
+    }
+
+    #[test]
+    fn should_drop_header_extras_as_the_window_narrows() {
+        assert_eq!(header_density(1920.0), HeaderDensity::Full);
+        assert_eq!(header_density(1536.0), HeaderDensity::NoSubtitle);
+        assert_eq!(header_density(1366.0), HeaderDensity::Compact);
+        assert_eq!(header_density(900.0), HeaderDensity::Minimal);
     }
 
     #[test]

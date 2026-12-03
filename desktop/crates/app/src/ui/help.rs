@@ -112,6 +112,7 @@ fn group_ui(ui: &mut Ui, title: &str, rows: &[Row]) {
                 egui::vec2(KEYS_COLUMN, theme::CONTROL_HEIGHT - 8.0),
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
+                    ui.set_min_width(KEYS_COLUMN); // colonna fissa: le descrizioni restano allineate
                     for key in *keys {
                         keycap(ui, key);
                     }
@@ -131,9 +132,17 @@ pub fn help_window(ctx: &egui::Context, open: &mut bool, lang: Lang) {
         .collapsible(false)
         .resizable(false)
         .anchor(Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+        .frame(egui::Frame::window(&ctx.global_style()).inner_margin(egui::Margin::same(20)))
         .show(ctx, |ui| {
-            for (title, rows) in lang.pick(GROUPS_IT, GROUPS_EN) {
-                group_ui(ui, title, rows);
-            }
+            // Nelle finestre basse la guida scorre invece di uscire dallo schermo.
+            let max_height = ctx.content_rect().height() - 160.0;
+            egui::ScrollArea::vertical()
+                .max_height(max_height)
+                .min_scrolled_height(max_height)
+                .show(ui, |ui| {
+                    for (title, rows) in lang.pick(GROUPS_IT, GROUPS_EN) {
+                        group_ui(ui, title, rows);
+                    }
+                });
         });
 }
